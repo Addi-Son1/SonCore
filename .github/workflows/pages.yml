@@ -27,6 +27,22 @@ jobs:
         with:
           path: "."
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Wait for Pages artifact metadata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          ARTIFACT_URL: ${{ github.api_url }}/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts
+        run: |
+          for attempt in {1..20}; do
+            if curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$ARTIFACT_URL" | python3 -c 'import json,os,sys; d=json.load(sys.stdin); sys.exit(0 if any(a["name"] == os.environ["ARTIFACT_NAME"] and not a.get("expired",False) for a in d.get("artifacts",[])) else 1)'; then
+              echo "Pages artifact is available."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Pages artifact metadata did not become available in time."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
         with:
