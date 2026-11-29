@@ -250,6 +250,62 @@
     $("btn-scan-cancel").onclick = stop;
   }
 
+  // ---------- Push-Hinweise: Docs/Push_Benachrichtigungen_2026-11-29.md im SonCore-Repo ----------
+  function supportsPush() { return "Notification" in window && "serviceWorker" in navigator && "PushManager" in window; }
+  function setPushUi(on, note) {
+    $("push-mini").textContent = on ? "An" : "Aus";
+    $("push-mini").className = "state state--" + (on ? "ok" : "idle");
+    $("btn-push-enable").hidden = on;
+    $("btn-push-disable").hidden = !on;
+    $("btn-push-test").hidden = !on;
+    if (note !== undefined) $("push-feedback").textContent = note;
+  }
+  async function enablePush(silent) {
+    if (client.mock) { if (!silent) $("push-feedback").textContent = "Im Demo-Modus nicht verfügbar – erst mit dem PC verbinden."; return; }
+    if (!supportsPush()) { if (!silent) $("push-feedback").textContent = "Dieser Browser unterstützt keine Hinweise. Auf dem iPhone: zuerst „Zum Home-Bildschirm hinzufügen“ (ab iOS 16.4), dann von dort aus aktivieren."; return; }
+    try {
+      if (!silent) {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { $("push-feedback").textContent = "Ohne Erlaubnis kann SonWorks dir keine Hinweise schicken."; return; }
+      } else if (Notification.permission !== "granted") return;
+      const key = await client.pushKey();
+      if (!key.publicKey) { if (!silent) $("push-feedback").textContent = key.status || "Host hat die Handy-Schnittstelle (noch) nicht für Hinweise eingerichtet."; return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: window.SonCoreApi.urlBase64ToUint8Array(key.publicKey)});
+      const r = await client.pushSubscribe(sub.toJSON());
+      if (r.ok) setPushUi(true, silent ? "" : "Hinweise sind an.");
+      else { if (!silent) $("push-feedback").textContent = "⚠ " + r.error; setPushUi(false); }
+    } catch (e) { if (!silent) $("push-feedback").textContent = "Hinweise konnten nicht eingerichtet werden: " + (e?.message || e); }
+  }
+  $("btn-push-enable").onclick = () => enablePush(false);
+  $("btn-push-disable").onclick = async () => {
+    if (!confirm("Hinweise wirklich ausschalten?")) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+    } catch {}
+    try { await client.pushUnsubscribe(); } catch {}
+    setPushUi(false, "Hinweise sind aus.");
+  };
+  $("btn-push-test").onclick = async () => {
+    $("push-feedback").textContent = "Sende Testhinweis …";
+    try { const r = await client.pushTest(); $("push-feedback").textContent = r.ok ? "Testhinweis gesendet." : "⚠ " + (r.error || "Fehlgeschlagen."); }
+    catch { $("push-feedback").textContent = "⚠ PC nicht erreichbar."; }
+  };
+  async function initPush() {
+    if (client.mock || !supportsPush()) { setPushUi(false); return; }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const localSub = await reg.pushManager.getSubscription();
+      const key = await client.pushKey();
+      if (key.subscribed) setPushUi(true);
+      else if (localSub && Notification.permission === "granted") await enablePush(true); // Host hat die Anmeldung verloren (z.B. 410) – still neu anmelden
+      else setPushUi(false);
+    } catch { setPushUi(false); }
+  }
+
   (async () => {
     $("connection-settings").open = client.mock;
     $("btn-disconnect").hidden = !window.SonCoreApi.connected;
@@ -272,6 +328,7 @@
     client.subscribe(() => poll());
     setInterval(poll, 1500); poll();
     syncDesign(); setInterval(syncDesign, 10000);
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => initPush()).catch(() => setPushUi(false));
+    else setPushUi(false);
   })();
 })();

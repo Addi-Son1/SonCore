@@ -132,6 +132,14 @@
       </form>
       <button type="button" id="btn-disconnect" class="ghost danger" hidden>Verbindung trennen</button>
     </details>
+    <details class="glass" id="push-settings">
+      <summary>Hinweise <span id="push-mini" class="state state--idle">Aus</span></summary>
+      <p class="muted">Bekommst du einen Hinweis aufs Handy, sobald ein Auftrag auf deine Freigabe wartet oder blockiert ist – auch wenn die App zu ist. Nur aus der installierten Version (Zum Home-Bildschirm hinzufügen), ab iOS 16.4.</p>
+      <button type="button" id="btn-push-enable" class="primary">Hinweise aktivieren</button>
+      <button type="button" id="btn-push-disable" class="ghost danger" hidden>Hinweise deaktivieren</button>
+      <button type="button" id="btn-push-test" class="ghost" hidden>Hinweise testen</button>
+      <p id="push-feedback" role="status" class="muted small"></p>
+    </details>
     <p class="footnote">SonWorks läuft lokal auf deinem PC · diese App ist nur eine Fernbedienung</p>
   </section>
 </main>

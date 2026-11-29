@@ -114,6 +114,11 @@
       },
       async design() { return JSON.parse(localStorage.getItem("soncore.design") || "null"); },
       async saveDesign(d) { localStorage.setItem("soncore.design", JSON.stringify(d)); return {ok: true}; },
+      // Push-Hinweise gibt es nur mit echtem Host; im Demo-Modus klar als nicht verfügbar markiert.
+      async pushKey() { return {publicKey: null, subscribed: false, status: "Im Demo-Modus nicht verfügbar."}; },
+      async pushSubscribe() { return {ok: false, error: "Im Demo-Modus nicht verfügbar."}; },
+      async pushUnsubscribe() { return {ok: true}; },
+      async pushTest() { return {ok: false, error: "Im Demo-Modus nicht verfügbar."}; },
       subscribe(f) { listeners.push(f); }
     };
   }
@@ -129,8 +134,24 @@
       // Design (Farben/Mischung/Glas) liegt beim Host und gilt so für Handy und PC gleich.
       design: () => j("/api/design"),
       saveDesign: (d) => j("/api/design", {method: "POST", body: JSON.stringify(d)}),
+      // Push-Hinweise: Vertrag siehe Docs/Push_Benachrichtigungen_2026-11-29.md im SonCore-Repo.
+      pushKey: () => j("/api/push/key"),
+      pushSubscribe: (sub) => j("/api/push/subscribe", {method: "POST", body: JSON.stringify(sub)}),
+      pushUnsubscribe: () => j("/api/push/unsubscribe", {method: "POST"}),
+      pushTest: () => j("/api/push/test", {method: "POST"}),
       subscribe() {}
     };
+  }
+
+  // Wandelt den base64url-kodierten VAPID-Schlüssel vom Host in das Uint8Array um,
+  // das pushManager.subscribe() als applicationServerKey erwartet.
+  function urlBase64ToUint8Array(base64url) {
+    const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
+    const base64 = (base64url + pad).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
   }
 
   // host/token kommen bevorzugt aus dem URL-Fragment (#host=...&token=...), das nie an
@@ -169,6 +190,6 @@
     localStorage.removeItem("soncore.host");
     localStorage.removeItem("soncore.token");
   }
-  window.SonCoreApi = {STEPS, STATES, configure, forget, connected: !!host, client: host ? createHttp(host, token) : createMock()};
+  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, connected: !!host, client: host ? createHttp(host, token) : createMock()};
 })();
 
