@@ -1,12 +1,12 @@
-# SonCore Mobile
+# SonWorks
 
 Fernbedienung für SonCore (lokaler KI-Coding-Host) als installierbare
-Handy-App (PWA), im Holo-V3-Look der Desktop-Oberfläche.
+Handy-App (PWA).
 
 - Verbindet sich über Tailscale mit SonCore.Host (PhoneApi), siehe `api.js`.
   Ohne gespeicherte Verbindung läuft eine lokale Demo-Simulation.
 - Die Verbindung (Host-Adresse + Token) lässt sich entweder per QR-Code
-  scannen oder als Link einfügen, unter "⚙ Verbindung zum PC einrichten".
+  scannen oder als Link einfügen, unter Einstellungen.
 - Live: https://addi-son1.github.io/SonCore/
 
 ## Drittanbieter-Code
