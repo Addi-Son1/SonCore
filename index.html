@@ -40,12 +40,15 @@
   <section class="panel scan" id="start-card">
     <label class="label" for="fileset">Dateisatz</label>
     <select id="fileset"></select>
+    <label class="label" for="instruction">Auftrag</label>
+    <textarea id="instruction" rows="2" placeholder="Was soll SonCore tun? (Pflicht, wie in Discord)"></textarea>
     <button id="btn-start" class="primary">Auftrag starten</button>
     <p class="caption">Prototyp · KI simuliert · Projektdateien ändern sich erst nach deiner Freigabe</p>
   </section>
 
   <section class="panel scan actions" id="actions">
     <button id="btn-approve" class="primary">Freigeben</button>
+    <textarea id="correction" rows="2" placeholder="Was soll korrigiert werden?"></textarea>
     <button id="btn-correct" class="ghost" disabled>Korrektur anfordern</button>
     <button id="btn-pause" disabled>Pause</button>
     <button id="btn-resume" disabled>Fortsetzen</button>

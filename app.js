@@ -58,30 +58,43 @@
     });
     renderDiff(s.diff);
     const busy = !["Idle", "Completed", "Cancelled", "Failed"].includes(s.state);
-    $("btn-start").disabled = busy; $("fileset").disabled = busy;
+    $("btn-start").disabled = busy; $("fileset").disabled = busy; $("instruction").disabled = busy;
     for (const a of ["approve", "correct", "pause", "resume", "stop"]) $("btn-" + a).disabled = !def.can.includes(a);
     $("btn-resume").style.display = def.can.includes("resume") ? "" : "none";
     $("btn-pause").style.display = def.can.includes("resume") ? "none" : "";
+    document.getElementById("actions").classList.toggle("has-approval", def.can.includes("correct"));
     if (s.state + "|" + s.revision !== last) { last = s.state + "|" + s.revision; if (s.state !== "Idle") log(def.label + (s.detail ? " – " + s.detail : "")); }
   }
 
   function setConn(kind) {
     const c = $("conn"); c.className = "conn conn--" + kind;
-    c.textContent = {demo: "Demo", on: "Verbunden", off: "Getrennt"}[kind];
+    c.textContent = {demo: "Demo", on: "Verbunden", off: "Getrennt", auth: "Token ungültig"}[kind];
   }
 
   async function poll() {
     try { render(await client.status()); setConn(client.mock ? "demo" : "on"); }
-    catch { setConn("off"); }
+    catch (e) { setConn(String(e.message) === "401" ? "auth" : "off"); }
   }
 
   async function send(action) {
     if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return;
     if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return;
+    const payload = {action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value};
+    if (action === "start") {
+      payload.instruction = $("instruction").value.trim();
+      if (!payload.instruction) { log("⚠ Bitte einen Auftragstext eingeben."); return; }
+    }
+    if (action === "correct") {
+      payload.instruction = $("correction").value.trim();
+      if (!payload.instruction) { log("⚠ Bitte beschreiben, was korrigiert werden soll."); return; }
+    }
+    if (action === "approve") payload.approvalId = cur.approvalId;
     try {
-      const r = await client.command({action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value});
+      const r = await client.command(payload);
       if (!r.ok) log("⚠ " + r.error);
-    } catch { log("⚠ Host nicht erreichbar."); }
+      else if (action === "start") $("instruction").value = "";
+      else if (action === "correct") $("correction").value = "";
+    } catch (e) { log(String(e.message) === "401" ? "⚠ Token ungültig oder abgelaufen." : "⚠ Host nicht erreichbar."); }
     poll();
   }
 

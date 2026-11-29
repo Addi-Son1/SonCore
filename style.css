@@ -59,7 +59,7 @@ h1.holo-text{
 }
 .top-right{display:flex;align-items:center;gap:10px}
 .conn{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px;border:1px solid var(--line)}
-.conn--demo{color:var(--warn);border-color:var(--warn)}.conn--on{color:var(--ok);border-color:var(--ok)}.conn--off{color:var(--bad);border-color:var(--bad)}
+.conn--demo{color:var(--warn);border-color:var(--warn)}.conn--on{color:var(--ok);border-color:var(--ok)}.conn--off{color:var(--bad);border-color:var(--bad)}.conn--auth{color:var(--bad);border-color:var(--bad)}
 
 /* Holo-Umschalter: Pendant zu TransparencySwitch am Desktop */
 .holo-switch{display:flex;align-items:center;gap:6px;font-size:.65rem;letter-spacing:.08em;color:var(--caption);text-transform:uppercase}
@@ -110,9 +110,13 @@ body.holo .panel.scan::after{opacity:1}
 
 .nav-glyph{color:var(--accent);margin-right:8px;font-size:.9em}
 
-select,button{font:inherit;width:100%;min-height:48px;border:1px solid var(--line);background:var(--sidebar);color:var(--text);padding:0 14px;
+select,button,textarea{font:inherit;width:100%;min-height:48px;border:1px solid var(--line);background:var(--sidebar);color:var(--text);padding:0 14px;
   clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);}
 select{margin:8px 0 12px}
+textarea{padding:10px 14px;resize:vertical;margin:8px 0 12px;font-family:inherit}
+textarea::placeholder{color:var(--muted)}
+.actions textarea{display:none}
+.actions.has-approval textarea{display:block}
 button{font-weight:600;letter-spacing:.02em;cursor:pointer;position:relative;z-index:1}
 button.primary{background:var(--accent);color:#04101f;border-color:var(--accent)}
 button.ghost{background:transparent}

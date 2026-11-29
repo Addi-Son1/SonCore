@@ -7,15 +7,23 @@
 //   AwaitingAnswer, AwaitingApproval, Integrating,
 //   Paused, Blocked, ExecutionUncertain, Completed, Failed, Cancelled
 // ApprovalStatus: Open, Consumed, Void – eine Freigabe gilt nur für genau
-// diesen Auftrag + diese Revision, doppelte/veraltete Klicks sind wirkungslos.
+// diesen Auftrag + diese Revision + approvalId, doppelte/veraltete Klicks
+// sind wirkungslos.
 //
-// Heutiger Fernzugriff läuft über Discord (SonCoreBot: /soncore status|start|pause|stop,
-// Freigabe-Knopf, inzwischen mit Diff-Datei und Logo). Diese App ist der geplante
-// Ersatz/die Ergänzung dafür und spricht denselben Vertrag per HTTP, sobald der Host
-// ihn anbietet:
-//   GET  /api/status   -> {jobId, state, revision, fileSet, detail, diff?}
+// Fernzugriff läuft heute über Discord (SonCoreBot: /soncore status|start|pause|stop,
+// Freigabe-Knopf, Diff-Datei und Logo). SonCore.Host bekommt zusätzlich einen lokalen
+// HTTP-Endpunkt (nur 127.0.0.1, per Einstellung ein-/ausschaltbar), den diese App über
+// das Tailscale-Tailnet des Nutzers anspricht (`tailscale serve --bg <port>` macht der
+// Nutzer selbst, damit es https bleibt – sonst Mixed-Content-Block, weil diese Seite
+// selbst auf https läuft). Vertrag, abgestimmt mit dem SonCore-Host-Chat:
+//   GET  /api/status   -> {jobId, state, revision, fileSet, detail, diff, approvalId, resumeTo}
+//        diff ist auf 1 MiB gedeckelt, sonst null + Hinweis in detail
 //   GET  /api/filesets -> ["name", ...]
-//   POST /api/command  {action, fileSet?, jobId?, revision?}
+//   POST /api/command  {action, fileSet?, instruction?, jobId?, revision?, approvalId?}
+//        start/correct brauchen "instruction" (Pflicht, wie /soncore-Auftrag in Discord)
+//        approve braucht zusätzlich die approvalId aus /api/status
+// Auth: Authorization: Bearer <token> (Token liegt nur in localStorage auf dem Handy,
+// nie in der URL – siehe unten). Ohne/falsches Token -> 401 ohne Inhalt.
 // Ohne SONCORE_HOST läuft eine lokale Demo-Simulation (Mock), klar als "Demo" markiert.
 (function () {
   const STEPS = ["Vorbereitung", "Ausführung", "Patch", "Test", "Prüfung", "Freigabe", "Übernahme"];
@@ -50,13 +58,15 @@
 
   function createMock() {
     const sets = ["Spiel-Logik", "Oberfläche", "Server-API"];
-    let job = null, timer = null, listeners = [];
+    let job = null, timer = null, listeners = [], approvalSeq = 0;
     const order = ["Preparing", "Executing", "ApplyingPatch", "Testing", "Reviewing", "AwaitingApproval", "Integrating", "Completed"];
     const emit = () => listeners.forEach(f => f());
-    const snapshot = () => job ? {...job} : {state: "Idle", detail: "Kein Auftrag aktiv.", jobId: null, revision: 0};
+    const snapshot = () => job ? {...job} : {state: "Idle", detail: "Kein Auftrag aktiv.", jobId: null, revision: 0, approvalId: null};
     function enter(state, detail) {
       job.state = state; job.detail = detail; job.revision++;
-      if (state === "AwaitingApproval") job.diff = MOCK_DIFF; else if (state !== "Idle") job.diff = job.diff || null;
+      if (state === "AwaitingApproval") { job.diff = MOCK_DIFF; job.approvalId = "A-" + (++approvalSeq); }
+      else if (state === "Integrating") job.approvalId = null; // ApprovalStatus: Consumed
+      else if (state !== "Idle") job.diff = job.diff || null;
       emit();
     }
     function schedule() {
@@ -81,15 +91,22 @@
       async command(c) {
         if (c.action === "start") {
           if (job && !["Completed", "Cancelled", "Failed"].includes(job.state)) return {ok: false, error: "Es läuft bereits ein Auftrag."};
-          job = {jobId: "J-" + String(Math.floor(Math.random() * 9000) + 1000), fileSet: c.fileSet, revision: 0, state: "Preparing", diff: null};
+          if (!c.instruction || !c.instruction.trim()) return {ok: false, error: "Auftragstext fehlt."};
+          job = {jobId: "J-" + String(Math.floor(Math.random() * 9000) + 1000), fileSet: c.fileSet, revision: 0, state: "Preparing", diff: null, approvalId: null};
           enter("Preparing", "Arbeitskopie wird angelegt …"); schedule(); return {ok: true};
         }
         if (!job) return {ok: false, error: "Kein Auftrag."};
         // Freigabe/Korrektur/Stopp gelten nur für genau diesen Auftrag + diese Revision
         if (c.jobId !== job.jobId || c.revision !== job.revision) return {ok: false, error: "Veraltete Anfrage ignoriert (ApprovalStatus: Void)."};
         if (!STATES[job.state].can.includes(c.action)) return {ok: false, error: "Jetzt nicht erlaubt."};
-        if (c.action === "approve") { enter("Integrating", "Freigegeben. Übernahme läuft …"); schedule(); }
-        if (c.action === "correct") { enter("Executing", "Korrektur angefordert, KI arbeitet erneut …"); schedule(); }
+        if (c.action === "approve") {
+          if (c.approvalId !== job.approvalId) return {ok: false, error: "Freigabe-Kennung veraltet (ApprovalStatus: Void)."};
+          enter("Integrating", "Freigegeben. Übernahme läuft …"); schedule();
+        }
+        if (c.action === "correct") {
+          if (!c.instruction || !c.instruction.trim()) return {ok: false, error: "Korrektur-Text fehlt."};
+          enter("Executing", "Korrektur angefordert, KI arbeitet erneut …"); schedule();
+        }
         if (c.action === "pause") { job.resumeTo = job.state; clearTimeout(timer); enter("Paused", "Pause greift am Ende des Schritts."); }
         if (c.action === "resume") { enter(job.resumeTo || "Executing", "Weiter."); schedule(); }
         if (c.action === "stop") { clearTimeout(timer); enter("Cancelled", "Vom Handy gestoppt."); }
@@ -101,7 +118,7 @@
 
   function createHttp(base, token) {
     const h = {"Content-Type": "application/json", ...(token ? {Authorization: "Bearer " + token} : {})};
-    const j = async (p, o) => { const r = await fetch(base + p, {headers: h, ...o}); if (!r.ok) throw new Error(r.status); return r.json(); };
+    const j = async (p, o) => { const r = await fetch(base + p, {headers: h, ...o}); if (r.status === 401) throw new Error("401"); if (!r.ok) throw new Error(r.status); return r.json(); };
     return {
       mock: false,
       fileSets: () => j("/api/filesets"),
@@ -111,9 +128,20 @@
     };
   }
 
-  const p = new URLSearchParams(location.search);
-  const host = p.get("host") || localStorage.getItem("soncore.host");
-  const token = p.get("token") || localStorage.getItem("soncore.token");
-  if (p.get("host")) { localStorage.setItem("soncore.host", host); if (token) localStorage.setItem("soncore.token", token); history.replaceState(null, "", location.pathname); }
+  // host/token kommen bevorzugt aus dem URL-Fragment (#host=...&token=...), das nie an
+  // einen Server geschickt und separat von der Browser-Historie der Adresszeile
+  // behandelt wird; ?host=/?token= bleibt als Fallback (ältere Links), wird aber sofort
+  // aus der sichtbaren Adresse entfernt. Danach lebt beides nur noch in localStorage.
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+  const queryParams = new URLSearchParams(location.search);
+  const incomingHost = hashParams.get("host") || queryParams.get("host");
+  const incomingToken = hashParams.get("token") || queryParams.get("token");
+  if (incomingHost) {
+    localStorage.setItem("soncore.host", incomingHost);
+    if (incomingToken) localStorage.setItem("soncore.token", incomingToken);
+    history.replaceState(null, "", location.pathname);
+  }
+  const host = localStorage.getItem("soncore.host");
+  const token = localStorage.getItem("soncore.token");
   window.SonCoreApi = {STEPS, STATES, client: host ? createHttp(host, token) : createMock()};
 })();
