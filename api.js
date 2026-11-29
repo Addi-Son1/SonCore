@@ -112,6 +112,8 @@
         if (c.action === "stop") { clearTimeout(timer); enter("Cancelled", "Vom Handy gestoppt."); }
         return {ok: true};
       },
+      async design() { return JSON.parse(localStorage.getItem("soncore.design") || "null"); },
+      async saveDesign(d) { localStorage.setItem("soncore.design", JSON.stringify(d)); return {ok: true}; },
       subscribe(f) { listeners.push(f); }
     };
   }
@@ -124,6 +126,9 @@
       fileSets: () => j("/api/filesets"),
       status: () => j("/api/status"),
       command: (c) => j("/api/command", {method: "POST", body: JSON.stringify(c)}),
+      // Design (Farben/Mischung/Glas) liegt beim Host und gilt so für Handy und PC gleich.
+      design: () => j("/api/design"),
+      saveDesign: (d) => j("/api/design", {method: "POST", body: JSON.stringify(d)}),
       subscribe() {}
     };
   }
@@ -166,3 +171,4 @@
   }
   window.SonCoreApi = {STEPS, STATES, configure, forget, connected: !!host, client: host ? createHttp(host, token) : createMock()};
 })();
+

@@ -1,76 +1,146 @@
 (() => {
   const {STEPS, STATES, client} = window.SonCoreApi;
   const $ = id => document.getElementById(id);
-  let cur = {state: "Idle", jobId: null, revision: 0}, last = "";
+  let cur = {state: "Idle", jobId: null, revision: 0}, last = "", mode = "start";
+  const FINAL = ["Idle", "Completed", "Cancelled", "Failed"];
 
-  // Logo-Intro: einmal pro Tab/Session, nicht bei jedem Tastendruck; respektiert reduzierte Bewegung
+  // ---------- Zeit: Datum + Uhrzeit ohne Sekunden ----------
+  const pad = n => String(n).padStart(2, "0");
+  const dayKey = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  const stamp = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}. · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $("today").textContent = new Date().toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long"});
+
+  // ---------- Splash ----------
   (function splash() {
-    const splashEl = $("splash"), main = document.querySelector("main"), header = document.querySelector("header");
-    const already = sessionStorage.getItem("soncore.splashShown");
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const finish = () => {
-      sessionStorage.setItem("soncore.splashShown", "1");
-      splashEl.classList.add("hide");
-      main.classList.add("ready"); header.style.opacity = 1;
-      setTimeout(() => splashEl.remove(), 550);
-    };
-    if (already || reduced) { splashEl.remove(); main.classList.add("ready"); return; }
-    header.style.opacity = 0;
+    const splashEl = $("splash"), main = document.querySelector("main");
+    const finish = () => { sessionStorage.setItem("soncore.splashShown", "1"); splashEl.classList.add("hide"); main.classList.add("ready"); setTimeout(() => splashEl.remove(), 550); };
+    if (sessionStorage.getItem("soncore.splashShown") || matchMedia("(prefers-reduced-motion: reduce)").matches) { splashEl.remove(); main.classList.add("ready"); return; }
     const v = $("splash-video");
-    v.addEventListener("ended", finish);
-    v.play().catch(finish); // Autoplay blockiert? Dann sofort weiter.
-    $("splash-skip").onclick = finish;
-    setTimeout(finish, 6000); // Sicherheitsnetz, falls das Video hängt
+    v.addEventListener("ended", finish); v.play().catch(finish);
+    $("splash-skip").onclick = finish; setTimeout(finish, 6000);
   })();
 
-  const log = msg => {
-    const li = document.createElement("li"), t = new Date().toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
-    const time = document.createElement("time"); time.textContent = t;
-    li.append(time, document.createTextNode(msg)); $("log").prepend(li);
-    while ($("log").children.length > 50) $("log").lastChild.remove();
-  };
+  // ---------- Seiten ----------
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== "page-" + b.dataset.page);
+    if (b.dataset.page === "history") renderChat();
+    scrollTo(0, 0);
+  });
+
+  // ---------- Chat / Verlauf (nur auf diesem Handy gespeichert) ----------
+  const loadChat = () => { try { return JSON.parse(localStorage.getItem("soncore.chat") || "[]"); } catch { return []; } };
+  let chat = loadChat();
+  function say(text, who = "sys", kind = "") {
+    chat.push({t: Date.now(), who, text, kind});
+    chat = chat.slice(-300);
+    localStorage.setItem("soncore.chat", JSON.stringify(chat));
+    renderChat();
+  }
+  function bubbles(el, items) {
+    el.textContent = "";
+    let day = "";
+    for (const m of items) {
+      const d = new Date(m.t);
+      if (dayKey(d) !== day) { day = dayKey(d); const s = document.createElement("span"); s.className = "day"; s.textContent = day === dayKey(new Date()) ? "HEUTE · " + day : day; el.append(s); }
+      const b = document.createElement("div"); b.className = "b" + (m.who === "me" ? " me" : "") + (m.kind ? " " + m.kind : "");
+      b.textContent = m.text;
+      const sm = document.createElement("small"); sm.textContent = stamp(d); b.append(sm);
+      el.append(b);
+    }
+  }
+  function renderChat() { bubbles($("chat-recent"), chat.slice(-4)); bubbles($("chat-all"), chat); }
+  $("btn-clear-history").onclick = () => { if (confirm("Verlauf auf diesem Handy leeren? (Am PC bleibt alles erhalten.)")) { chat = []; localStorage.removeItem("soncore.chat"); renderChat(); } };
+
+  // ---------- Zeitstrahl je Auftrag ----------
+  const loadTl = () => { try { return JSON.parse(localStorage.getItem("soncore.timeline") || "{}"); } catch { return {}; } };
+  let tl = loadTl();
+  function trackStep(s, def) {
+    if (!s.jobId) return;
+    const list = tl[s.jobId] ||= [];
+    const key = s.state + "|" + s.revision;
+    if (list.some(x => x.k === key)) return;
+    list.push({k: key, t: Date.now(), label: def.label, detail: s.detail || "", tone: def.tone});
+    for (const id of Object.keys(tl).slice(0, -5)) delete tl[id]; // nur die letzten 5 Aufträge behalten
+    localStorage.setItem("soncore.timeline", JSON.stringify(tl));
+  }
+  function renderTimeline(s) {
+    const ol = $("timeline"); ol.textContent = "";
+    const list = (s.jobId && tl[s.jobId]) || [];
+    list.slice(-4).forEach((x, i, arr) => {
+      const li = document.createElement("li");
+      const isLast = i === arr.length - 1, isNow = isLast && !FINAL.includes(s.state);
+      li.className = isNow ? "now" : x.tone === "bad" ? "bad" : "";
+      const tm = document.createElement("time"); tm.textContent = isNow ? "JETZT · " + stamp(new Date(x.t)) : stamp(new Date(x.t));
+      // Nur beim aktuellen Schritt die Erklärung zeigen, sonst bleibt der Zeitstrahl kurz
+      const tx = document.createElement("div"); tx.textContent = x.label + (isLast && x.detail && x.detail !== x.label ? " – " + x.detail : "");
+      li.append(tm, tx); ol.append(li);
+    });
+  }
 
   function renderDiff(diff) {
     const el = $("diff");
     if (!diff) { el.classList.remove("show"); el.textContent = ""; return; }
-    el.innerHTML = diff.split("\n").map(l => {
-      const cls = l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
-      const span = document.createElement("span"); span.className = cls; span.textContent = l + "\n";
-      return span.outerHTML;
-    }).join("");
+    el.textContent = "";
+    for (const l of diff.split("\n")) {
+      const span = document.createElement("span");
+      span.className = l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
+      span.textContent = l + "\n"; el.append(span);
+    }
     el.classList.add("show");
   }
 
+  // ---------- Status ----------
   function render(s) {
     cur = s;
     const def = STATES[s.state] || STATES.Idle;
-    $("state").textContent = def.label;
-    $("state").className = "state state--" + def.tone;
-    $("detail").textContent = s.detail || "";
-    $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Starte deinen ersten Auftrag");
-    $("mode-note").textContent = (client.mock ? "DEMO · KI SIMULIERT · " : "LOKALER HOST · ") + "Projektdateien ändern sich erst nach deiner Freigabe";
-    $("job-id").textContent = s.jobId || "–";
-    const stepIdx = def.step >= 0 ? def.step : (s.resumeTo && STATES[s.resumeTo] ? STATES[s.resumeTo].step : -1);
-    $("bar-fill").style.width = (s.state === "Completed" ? 100 : Math.max(0, stepIdx) / STEPS.length * 100) + "%";
-    $("steps").innerHTML = "";
-    STEPS.forEach((n, i) => {
-      const li = document.createElement("li"); li.textContent = n;
-      if (def.step > i || s.state === "Completed") li.className = "done"; else if (def.step === i) li.className = "cur";
-      $("steps").append(li);
-    });
-    renderDiff(s.diff);
-    const busy = !["Idle", "Completed", "Cancelled", "Failed"].includes(s.state);
-    $("btn-start").disabled = busy; $("fileset").disabled = busy; $("instruction").disabled = busy;
-    for (const a of ["approve", "correct", "pause", "resume", "stop"]) $("btn-" + a).disabled = !def.can.includes(a);
-    $("btn-resume").style.display = def.can.includes("resume") ? "" : "none";
-    $("btn-pause").style.display = def.can.includes("resume") ? "none" : "";
-    document.getElementById("actions").classList.toggle("has-approval", def.can.includes("correct"));
-    if (s.state + "|" + s.revision !== last) { last = s.state + "|" + s.revision; if (s.state !== "Idle") log(def.label + (s.detail ? " – " + s.detail : "")); }
+    trackStep(s, def);
+    $("state").textContent = def.label; $("state").className = "state state--" + def.tone;
+    $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Noch kein Auftrag");
+    $("detail").textContent = s.jobId ? (s.fileSet ? "Dateisatz " + s.fileSet + " · Revision " + s.revision : "Revision " + s.revision) : "Tippe auf + und schreib, was SonCore tun soll.";
+    renderTimeline(s); renderDiff(s.diff);
+
+    // Hexagon oben links: nur solange gearbeitet wird
+    const busy = !FINAL.includes(s.state);
+    const stepIdx = def.step >= 0 ? def.step : (s.resumeTo && STATES[s.resumeTo] ? STATES[s.resumeTo].step : 0);
+    const pct = Math.round((Math.max(0, stepIdx) + 0.5) / STEPS.length * 100); // nie 100 %, solange gearbeitet wird
+    $("hex").hidden = !busy; $("hex-pct").textContent = pct + "%";
+    $("hex-fill").style.strokeDasharray = pct + " 100";
+
+    // Tasten
+    const can = a => def.can.includes(a);
+    $("btn-approve").disabled = !can("approve");
+    $("btn-correct").disabled = !can("correct");
+    $("btn-stop").disabled = !can("stop");
+    $("btn-resume").hidden = !can("resume"); $("btn-pause").hidden = can("resume");
+    $("btn-pause").disabled = !can("pause");
+    $("btn-new").disabled = busy;
+    $("orb-hint").textContent = can("approve") ? "✓ freigeben · ✎ nachbessern · ■ stoppen"
+      : can("resume") ? "▶ weiter · ■ stoppen" : busy ? "SonCore arbeitet … ⏸ pausieren · ■ stoppen" : "+ neuer Auftrag";
+    if (busy && mode === "start") setMode(can("correct") ? "correct" : "none");
+    if (!busy && mode !== "start") setMode("start");
+    if (can("correct") && mode === "none") setMode("correct");
+
+    if (s.state + "|" + s.revision !== last) {
+      const first = last === ""; last = s.state + "|" + s.revision;
+      // Im Chat nur, was dich betrifft: Freigabe nötig, fertig, Probleme. Zwischenschritte stehen im Zeitstrahl.
+      const important = ["AwaitingApproval", "AwaitingAnswer", "Completed", "Blocked", "ExecutionUncertain", "Failed", "Cancelled"];
+      if (!first && important.includes(s.state)) say(def.label + (s.detail ? " – " + s.detail : ""), "sys", def.tone === "bad" ? "warn" : "");
+    }
+  }
+
+  function setMode(m) {
+    mode = m;
+    const box = $("message");
+    box.disabled = m === "none"; $("btn-send").disabled = m === "none"; $("fileset").disabled = m !== "start";
+    box.placeholder = m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonCore fertig ist …" : "Neuer Auftrag …";
+    $("composer-mode").textContent = m === "correct" ? "Korrektur: SonCore arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonCore arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
   }
 
   function setConn(kind) {
-    const c = $("conn"); c.className = "conn conn--" + kind;
-    c.textContent = {demo: "Demo", on: "Verbunden", off: "Getrennt", auth: "Token ungültig"}[kind];
+    const label = {demo: "Demo", on: "verbunden", off: "getrennt", auth: "Schlüssel ungültig"}[kind];
+    $("conn").className = "conn conn--" + kind; $("conn").textContent = label;
+    $("conn-mini").textContent = label; $("conn-mini").className = "state state--" + (kind === "on" ? "ok" : kind === "demo" ? "idle" : "bad");
   }
 
   async function poll() {
@@ -78,95 +148,118 @@
     catch (e) { setConn(String(e.message) === "401" ? "auth" : "off"); }
   }
 
-  async function send(action) {
-    if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return;
-    if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return;
+  async function send(action, text) {
+    if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;
+    if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return false;
     const payload = {action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value};
-    if (action === "start") {
-      payload.instruction = $("instruction").value.trim();
-      if (!payload.instruction) { log("⚠ Bitte einen Auftragstext eingeben."); return; }
-    }
-    if (action === "correct") {
-      payload.instruction = $("correction").value.trim();
-      if (!payload.instruction) { log("⚠ Bitte beschreiben, was korrigiert werden soll."); return; }
-    }
+    if (action === "start" || action === "correct") payload.instruction = text;
     if (action === "approve") payload.approvalId = cur.approvalId;
     try {
       const r = await client.command(payload);
-      if (!r.ok) log("⚠ " + r.error);
-      else if (action === "start") $("instruction").value = "";
-      else if (action === "correct") $("correction").value = "";
-    } catch (e) { log(String(e.message) === "401" ? "⚠ Token ungültig oder abgelaufen." : "⚠ Host nicht erreichbar."); }
-    poll();
+      if (!r.ok) { say("⚠ " + r.error, "sys", "warn"); return false; }
+    } catch (e) { say(String(e.message) === "401" ? "⚠ Schlüssel ungültig – bitte neu verbinden." : "⚠ PC nicht erreichbar (Tailscale an?).", "sys", "warn"); return false; }
+    poll(); return true;
   }
 
-  // QR-Scan: lädt die Kamera-Bibliothek erst bei Bedarf (nicht bei jedem Öffnen der App),
-  // liest denselben persönlichen Verbindungslink, den man sonst per Hand einfügt, und
-  // übergibt ihn an dieselbe Prüfung/Speicherung wie das Formular (configure()).
+  for (const a of ["approve", "pause", "resume", "stop"]) $("btn-" + a).onclick = () => send(a);
+  $("btn-correct").onclick = () => { setMode("correct"); $("chat-card").open = true; $("message").focus(); };
+  $("btn-new").onclick = () => { setMode("start"); $("chat-card").open = true; $("message").focus(); };
+  $("message").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; });
+  $("composer").onsubmit = async e => {
+    e.preventDefault();
+    const text = $("message").value.trim();
+    if (!text) { $("message").focus(); return; }
+    say(text, "me");
+    if (await send(mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
+  };
+
+  // ---------- Design: zwei Farben, Mischung, Glas (gilt für Handy und PC) ----------
+  const PRESETS = [["#7f5cff", "#00d5ff"], ["#ff4f8b", "#ffb547"], ["#2bd99f", "#3b82ff"], ["#8a94a3", "#dfe6ef"], ["#ff5d3b", "#7f5cff"], ["#00d5ff", "#7dffb2"]];
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  let design = {c1: "#7f5cff", c2: "#00d5ff", mix: "clouds", glass: "clear"};
+  function valid(d) { return d && HEX.test(d.c1) && HEX.test(d.c2) && ["clouds", "linear", "solid"].includes(d.mix) && ["clear", "milk", "matt"].includes(d.glass); }
+  function applyDesign(d) {
+    design = d;
+    const root = document.documentElement.style;
+    root.setProperty("--c1", d.c1); root.setProperty("--c2", d.c2);
+    document.body.className = document.body.className.replace(/\b(mix|glass)-\w+/g, "").trim() + ` mix-${d.mix} glass-${d.glass}`;
+    $("c1").value = d.c1; $("c2").value = d.c2;
+    document.querySelectorAll("#mix button").forEach(b => b.classList.toggle("on", b.dataset.v === d.mix));
+    document.querySelectorAll("#glass button").forEach(b => b.classList.toggle("on", b.dataset.v === d.glass));
+    document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.c1 === d.c1.toLowerCase() && b.dataset.c2 === d.c2.toLowerCase()));
+    document.querySelector('meta[name="theme-color"]').content = d.c1;
+  }
+  let saveTimer;
+  function changeDesign(patch) {
+    const d = {...design, ...patch};
+    if (!valid(d)) return;
+    applyDesign(d);
+    localStorage.setItem("soncore.design", JSON.stringify(d));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try { await client.saveDesign(d); $("design-sync").textContent = client.mock ? "Demo: nur auf diesem Handy gespeichert." : "Gespeichert · gilt für Handy und PC."; }
+      catch { $("design-sync").textContent = "Auf dem Handy gespeichert; PC nicht erreichbar."; }
+    }, 400);
+  }
+  for (const [c1, c2] of PRESETS) {
+    const b = document.createElement("button");
+    b.dataset.c1 = c1; b.dataset.c2 = c2; b.style.background = `linear-gradient(135deg,${c1} 50%,${c2} 50%)`; b.setAttribute("aria-label", "Farbvorlage");
+    b.onclick = () => changeDesign({c1, c2}); $("presets").append(b);
+  }
+  $("c1").oninput = e => changeDesign({c1: e.target.value});
+  $("c2").oninput = e => changeDesign({c2: e.target.value});
+  document.querySelectorAll("#mix button").forEach(b => b.onclick = () => changeDesign({mix: b.dataset.v}));
+  document.querySelectorAll("#glass button").forEach(b => b.onclick = () => changeDesign({glass: b.dataset.v}));
+  try { const saved = JSON.parse(localStorage.getItem("soncore.design") || "null"); if (valid(saved)) design = saved; } catch {}
+  applyDesign(design);
+  async function syncDesign() {
+    try { const d = await client.design(); if (valid(d) && JSON.stringify(d) !== JSON.stringify(design)) { applyDesign(d); localStorage.setItem("soncore.design", JSON.stringify(d)); } } catch {}
+  }
+
+  // ---------- Verbindung ----------
   function initQrScan() {
     let scanner = null;
     const feedback = $("scanner-feedback");
     const stop = () => { scanner?.stop(); scanner?.destroy(); scanner = null; $("scanner").hidden = true; };
     $("btn-scan").onclick = async () => {
-      feedback.textContent = "";
-      $("scanner").hidden = false;
+      feedback.textContent = ""; $("scanner").hidden = false;
       try {
         const {default: QrScanner} = await import("./qr-scanner.min.js");
         if (!(await QrScanner.hasCamera())) throw new Error("Keine Kamera gefunden.");
         scanner = new QrScanner($("scanner-video"), result => {
-          try {
-            window.SonCoreApi.configure(result.data);
-            stop();
-            location.reload();
-          } catch (error) { feedback.textContent = error.message; }
+          try { window.SonCoreApi.configure(result.data); stop(); location.reload(); }
+          catch (error) { feedback.textContent = error.message; }
         }, {highlightScanRegion: true, highlightCodeOutline: true, preferredCamera: "environment"});
         await scanner.start();
       } catch (error) {
-        feedback.textContent = error?.name === "NotAllowedError"
-          ? "Kamerazugriff wurde verweigert. In den iPhone-Einstellungen für diese App erlauben."
-          : (error?.message || "Kamera konnte nicht gestartet werden.");
+        feedback.textContent = error?.name === "NotAllowedError" ? "Kamerazugriff wurde verweigert. In den iPhone-Einstellungen für diese App erlauben." : (error?.message || "Kamera konnte nicht gestartet werden.");
       }
     };
     $("btn-scan-cancel").onclick = stop;
   }
 
-  function initHoloToggle() {
-    const saved = localStorage.getItem("soncore.holo");
-    const on = saved !== "off";
-    $("holo-toggle").checked = on;
-    document.body.classList.toggle("holo", on);
-    $("holo-toggle").onchange = e => {
-      document.body.classList.toggle("holo", e.target.checked);
-      localStorage.setItem("soncore.holo", e.target.checked ? "on" : "off");
-    };
-  }
-
   (async () => {
-    initHoloToggle();
     $("connection-settings").open = client.mock;
     $("btn-disconnect").hidden = !window.SonCoreApi.connected;
     $("connection-form").onsubmit = e => {
       e.preventDefault();
-      try {
-        window.SonCoreApi.configure($("connection-link").value);
-        $("connection-link").value = "";
-        location.reload();
-      } catch (error) {
-        $("connection-link").value = "";
-        $("connection-feedback").textContent = error.message;
-      }
+      try { window.SonCoreApi.configure($("connection-link").value); $("connection-link").value = ""; location.reload(); }
+      catch (error) { $("connection-link").value = ""; $("connection-feedback").textContent = error.message; }
     };
     $("btn-disconnect").onclick = () => {
-      if (!confirm("Gespeicherte PC-Verbindung hier löschen? Die App läuft danach wieder im Demo-Modus, bis du einen neuen Link einfügst.")) return;
-      window.SonCoreApi.forget();
-      location.reload();
+      if (!confirm("Gespeicherte PC-Verbindung hier löschen? Die App läuft danach im Demo-Modus, bis du neu verbindest.")) return;
+      window.SonCoreApi.forget(); location.reload();
     };
-    initQrScan();
-    try { for (const n of await client.fileSets()) $("fileset").add(new Option(n, n)); } catch { log("⚠ Dateisätze nicht ladbar."); }
-    $("btn-start").onclick = () => send("start");
-    for (const a of ["approve", "correct", "pause", "resume", "stop"]) $("btn-" + a).onclick = () => send(a);
+    initQrScan(); setMode("start"); renderChat();
+    try {
+      for (const n of await client.fileSets()) {
+        $("fileset").add(new Option(n, n));
+        const li = document.createElement("li"); li.textContent = n; $("filesets").append(li);
+      }
+    } catch { say("⚠ Dateisätze nicht ladbar.", "sys", "warn"); }
     client.subscribe(() => poll());
     setInterval(poll, 1500); poll();
+    syncDesign(); setInterval(syncDesign, 10000);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();

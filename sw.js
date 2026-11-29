@@ -1,4 +1,4 @@
-const CACHE = "soncore-v7-qr-scan";
+const CACHE = "soncore-v8-holo-glass";
 const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "splash.mp4", "qr-scanner.min.js", "qr-scanner-worker.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

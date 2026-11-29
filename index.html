@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#25292F">
+<meta name="theme-color" content="#0d1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SonCore</title>
@@ -12,75 +12,136 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="holo">
+<body class="mix-clouds glass-clear">
 <div id="splash">
   <video id="splash-video" src="splash.mp4" poster="icon-512.png" muted playsinline autoplay></video>
   <button id="splash-skip">Überspringen</button>
 </div>
-<div class="workspace-bar"><span>SONCORE // LOCAL WORKSPACE</span><span>HANDY</span></div>
+
+<!-- Symbole (einmal definiert, überall per <use> genutzt) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-fix" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M4 4h10l4 4v12H4z"/><path d="M14 4v4h4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+</svg>
+
 <header>
-  <div class="brand">
-    <svg class="brand-icon" viewBox="0 0 48 48" aria-label="S" role="img"><path d="M34 10H17L9 18v8h22v5l-5 5H12M14 38h17l8-8v-8H17v-5l5-5h14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>
-    <h1 class="holo-text">onCore</h1>
-  </div>
-  <div class="top-right">
-    <label class="holo-switch"><input type="checkbox" id="holo-toggle" checked>Durchsichtig</label>
-    <div id="conn" class="conn conn--demo">Demo</div>
-  </div>
+  <span class="hex" id="hex" hidden aria-label="Fortschritt">
+    <svg viewBox="0 0 40 44"><polygon class="hex-bg" points="20,2 38,12 38,32 20,42 2,32 2,12"/><polygon id="hex-fill" class="hex-fg" points="20,2 38,12 38,32 20,42 2,32 2,12" pathLength="100"/></svg>
+    <b id="hex-pct">0%</b>
+  </span>
+  <h1 class="grad">SonCore</h1>
+  <span id="conn" class="conn conn--demo">Demo</span>
 </header>
+<p class="date" id="today"></p>
+
 <main>
-  <details class="panel connection-settings" id="connection-settings">
-    <summary>⚙ Verbindung zum PC einrichten</summary>
-    <p class="detail">Browser und Home-Bildschirm-App können getrennte Einstellungen verwenden. Füge deinen persönlichen Verbindungslink hier einmal ein. Tailscale muss eingeschaltet sein.</p>
-    <button type="button" id="btn-scan" class="ghost">📷 Per QR-Code verbinden</button>
-    <div id="scanner" hidden>
-      <video id="scanner-video" muted playsinline></video>
-      <button type="button" id="btn-scan-cancel" class="ghost danger">Abbrechen</button>
-      <p id="scanner-feedback" role="status" class="detail"></p>
+  <!-- ===== Start ===== -->
+  <section class="page" id="page-start">
+    <details class="glass" id="job-card" open>
+      <summary>Aktueller Auftrag <span id="state" class="state state--idle">Bereit</span></summary>
+      <h3 id="job-title">Noch kein Auftrag</h3>
+      <p id="detail" class="muted">Tippe unten auf + und schreib, was SonCore tun soll.</p>
+      <ol class="timeline" id="timeline"></ol>
+      <pre id="diff" class="diff"></pre>
+    </details>
+
+    <div class="orbs" role="toolbar" aria-label="Steuerung">
+      <button class="orb" id="btn-correct" aria-label="Nachbessern" title="Nachbessern"><svg class="i"><use href="#i-fix"/></svg></button>
+      <button class="orb" id="btn-pause" aria-label="Pause" title="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
+      <button class="orb" id="btn-resume" aria-label="Weiter" title="Weiter" hidden><svg class="i"><use href="#i-play"/></svg></button>
+      <button class="orb go" id="btn-approve" aria-label="Freigeben" title="Freigeben"><svg class="i"><use href="#i-ok"/></svg></button>
+      <button class="orb x" id="btn-stop" aria-label="Stoppen" title="Stoppen"><svg class="i"><use href="#i-stop"/></svg></button>
+      <button class="orb new" id="btn-new" aria-label="Neuer Auftrag" title="Neuer Auftrag"><svg class="i"><use href="#i-plus"/></svg></button>
     </div>
-    <form id="connection-form">
-      <label class="label" for="connection-link">Oder: Persönlicher Verbindungslink</label>
-      <input type="password" id="connection-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…/#host=…&amp;token=…" required>
-      <button type="submit" class="primary">Verbindung speichern</button>
-      <p id="connection-feedback" role="status" class="detail"></p>
-    </form>
-    <button type="button" id="btn-disconnect" class="ghost danger" hidden>Verbindung trennen</button>
-  </details>
-  <nav class="workspace-nav" aria-label="Arbeitsbereich"><a href="#job-card" class="active">▦ Dashboard</a><a href="#start-card">☷ Aufträge</a><a href="#actions">◇ Freigabe</a><a href="#history-card">▤ Verlauf</a></nav>
-  <section class="intro"><p class="muted">Arbeitsbereich / Dashboard</p><h2>Alles Wichtige im Blick.</h2><p>Dein Projekt, der aktuelle Auftrag und die nächsten Schritte.</p><p class="caption" id="mode-note">Projektdateien ändern sich erst nach deiner Freigabe</p></section>
-  <section class="panel scan" id="job-card">
-    <div class="row"><span class="label">Aktueller Auftrag</span><span id="job-id" class="muted">–</span></div>
-    <h3 id="job-title">Starte deinen ersten Auftrag</h3><div id="state" class="state state--idle">Bereit</div>
-    <p id="detail" class="detail">Kein Auftrag aktiv.</p>
-    <div class="bar"><div id="bar-fill"></div></div>
-    <ol id="steps" class="steps"></ol>
-    <pre id="diff" class="diff"></pre>
+    <p class="orb-hint" id="orb-hint"></p>
+
+    <details class="glass" id="chat-card" open>
+      <summary>Chat</summary>
+      <div class="chat" id="chat-recent"></div>
+      <form class="composer" id="composer">
+        <label class="chip" title="Dateisatz"><svg class="i s"><use href="#i-files"/></svg><select id="fileset" aria-label="Dateisatz"></select></label>
+        <textarea id="message" rows="1" placeholder="Neuer Auftrag …" aria-label="Nachricht an SonCore"></textarea>
+        <button type="submit" class="send" id="btn-send" aria-label="Senden"><svg class="i"><use href="#i-send"/></svg></button>
+      </form>
+      <p class="muted small" id="composer-mode">Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.</p>
+    </details>
   </section>
 
-  <section class="panel scan" id="start-card">
-    <label class="label" for="fileset">Dateisatz</label>
-    <select id="fileset"></select>
-    <label class="label" for="instruction">Auftrag</label>
-    <textarea id="instruction" rows="2" placeholder="Was soll SonCore tun? (Pflicht, wie in Discord)"></textarea>
-    <button id="btn-start" class="primary">Auftrag starten</button>
-    <p class="caption">Ausführung → Prüfung → Deine Freigabe</p>
+  <!-- ===== Verlauf ===== -->
+  <section class="page" id="page-history" hidden>
+    <h2 class="page-title">Verlauf</h2>
+    <div class="glass"><div class="chat" id="chat-all"></div></div>
+    <button class="ghost" id="btn-clear-history">Verlauf auf diesem Handy leeren</button>
   </section>
 
-  <section class="panel scan actions" id="actions">
-    <button id="btn-approve" class="primary">Freigeben →</button>
-    <textarea id="correction" rows="2" placeholder="Was soll korrigiert werden?"></textarea>
-    <button id="btn-correct" class="ghost" disabled>Nachbessern</button>
-    <button id="btn-pause" disabled>Pause</button>
-    <button id="btn-resume" disabled>Fortsetzen</button>
-    <button id="btn-stop" class="danger" disabled>Stoppen</button>
+  <!-- ===== Projekte ===== -->
+  <section class="page" id="page-projects" hidden>
+    <h2 class="page-title">Projekte</h2>
+    <div class="glass"><p class="muted">Dateisätze, die am PC eingerichtet sind:</p><ul class="list" id="filesets"></ul></div>
   </section>
 
-  <section class="panel scan" id="history-card">
-    <div class="label">Verlauf</div>
-    <ul id="log" class="log"></ul>
+  <!-- ===== Einstellungen ===== -->
+  <section class="page" id="page-settings" hidden>
+    <h2 class="page-title">Einstellungen</h2>
+    <details class="glass" open>
+      <summary>Deine zwei Farben</summary>
+      <div class="pickers">
+        <label class="color"><input type="color" id="c1" value="#7f5cff"><span>Farbe 1</span></label>
+        <label class="color"><input type="color" id="c2" value="#00d5ff"><span>Farbe 2</span></label>
+      </div>
+      <p class="muted small">Vorlagen</p>
+      <div class="presets" id="presets"></div>
+    </details>
+    <details class="glass" open>
+      <summary>Mischung</summary>
+      <div class="seg" id="mix">
+        <button data-v="clouds">Wolken</button><button data-v="linear">Verlauf</button><button data-v="solid">Einfarbig</button>
+      </div>
+    </details>
+    <details class="glass" open>
+      <summary>Glas</summary>
+      <div class="seg" id="glass">
+        <button data-v="clear">Transparent</button><button data-v="milk">Milchig</button><button data-v="matt">Matt</button>
+      </div>
+      <p class="muted small" id="design-sync">Gilt für Handy und PC.</p>
+    </details>
+    <details class="glass" id="connection-settings">
+      <summary>Verbindung zum PC <span id="conn-mini" class="state state--idle">Demo</span></summary>
+      <p class="muted">Am PC unter Einstellungen → Verbindung einrichten den QR-Code anzeigen und hier scannen. Tailscale muss an sein.</p>
+      <button type="button" id="btn-scan" class="ghost"><svg class="i s"><use href="#i-cam"/></svg> Per QR-Code verbinden</button>
+      <div id="scanner" hidden>
+        <video id="scanner-video" muted playsinline></video>
+        <button type="button" id="btn-scan-cancel" class="ghost danger">Abbrechen</button>
+        <p id="scanner-feedback" role="status" class="muted"></p>
+      </div>
+      <form id="connection-form">
+        <label class="muted small" for="connection-link">Oder: persönlicher Verbindungslink</label>
+        <input type="password" id="connection-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…/#host=…&amp;token=…" required>
+        <button type="submit" class="primary">Verbindung speichern</button>
+        <p id="connection-feedback" role="status" class="muted"></p>
+      </form>
+      <button type="button" id="btn-disconnect" class="ghost danger" hidden>Verbindung trennen</button>
+    </details>
+    <p class="footnote">SonCore läuft lokal auf deinem PC · diese App ist nur eine Fernbedienung</p>
   </section>
-  <p class="footnote">SonCore läuft lokal auf deinem PC · diese App ist nur eine Fernbedienung</p>
 </main>
+
+<nav class="tabs" aria-label="Seiten">
+  <button class="on" data-page="start"><svg class="i"><use href="#i-home"/></svg>Start</button>
+  <button data-page="history"><svg class="i"><use href="#i-hist"/></svg>Verlauf</button>
+  <button data-page="projects"><svg class="i"><use href="#i-files"/></svg>Projekte</button>
+  <button data-page="settings"><svg class="i"><use href="#i-gear"/></svg>Einstellungen</button>
+</nav>
 <script src="api.js"></script>
 <script src="app.js"></script>
 </body>
