@@ -114,6 +114,7 @@
   (async () => {
     initHoloToggle();
     $("connection-settings").open = client.mock;
+    $("btn-disconnect").hidden = !window.SonCoreApi.connected;
     $("connection-form").onsubmit = e => {
       e.preventDefault();
       try {
@@ -124,6 +125,11 @@
         $("connection-link").value = "";
         $("connection-feedback").textContent = error.message;
       }
+    };
+    $("btn-disconnect").onclick = () => {
+      if (!confirm("Gespeicherte PC-Verbindung hier löschen? Die App läuft danach wieder im Demo-Modus, bis du einen neuen Link einfügst.")) return;
+      window.SonCoreApi.forget();
+      location.reload();
     };
     try { for (const n of await client.fileSets()) $("fileset").add(new Option(n, n)); } catch { log("⚠ Dateisätze nicht ladbar."); }
     $("btn-start").onclick = () => send("start");

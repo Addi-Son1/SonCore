@@ -160,5 +160,9 @@
       throw new Error("Der Link ist ungültig oder konnte nicht gespeichert werden. Bitte den vollständigen persönlichen SonCore-Link einfügen.");
     }
   }
-  window.SonCoreApi = {STEPS, STATES, configure, client: host ? createHttp(host, token) : createMock()};
+  function forget() {
+    localStorage.removeItem("soncore.host");
+    localStorage.removeItem("soncore.token");
+  }
+  window.SonCoreApi = {STEPS, STATES, configure, forget, connected: !!host, client: host ? createHttp(host, token) : createMock()};
 })();
