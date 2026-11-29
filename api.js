@@ -143,6 +143,22 @@
   }
   const host = localStorage.getItem("soncore.host")?.replace(/\/+$/, "");
   const token = localStorage.getItem("soncore.token");
-  window.SonCoreApi = {STEPS, STATES, client: host ? createHttp(host, token) : createMock()};
+  function configure(link) {
+    let url, target;
+    try {
+      url = new URL(link.trim());
+      const params = new URLSearchParams(url.hash.slice(1));
+      target = new URL(params.get("host"));
+      const secret = params.get("token");
+      if (url.origin !== location.origin || url.pathname !== location.pathname || target.protocol !== "https:" ||
+          !target.hostname.endsWith(".ts.net") || target.username || target.password || target.search || target.hash ||
+          target.pathname !== "/" || !secret || !/^[A-Za-z0-9_-]{40,128}$/.test(secret)) throw new Error();
+      // Write the token first; the app must not choose HTTP mode before both exist.
+      localStorage.setItem("soncore.token", secret);
+      localStorage.setItem("soncore.host", target.origin);
+    } catch {
+      throw new Error("Der Link ist ungültig oder konnte nicht gespeichert werden. Bitte den vollständigen persönlichen SonCore-Link einfügen.");
+    }
+  }
+  window.SonCoreApi = {STEPS, STATES, configure, client: host ? createHttp(host, token) : createMock()};
 })();
-
