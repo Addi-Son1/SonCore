@@ -13,11 +13,17 @@
   // ---------- Splash ----------
   (function splash() {
     const splashEl = $("splash"), main = document.querySelector("main");
-    const finish = () => { sessionStorage.setItem("soncore.splashShown", "1"); splashEl.classList.add("hide"); main.classList.add("ready"); setTimeout(() => splashEl.remove(), 550); };
-    if (sessionStorage.getItem("soncore.splashShown") || matchMedia("(prefers-reduced-motion: reduce)").matches) { splashEl.remove(); main.classList.add("ready"); return; }
-    const v = $("splash-video");
-    v.addEventListener("ended", finish); v.play().catch(finish);
-    $("splash-skip").onclick = finish; setTimeout(finish, 6000);
+    let finished = false, shown = false;
+    try { shown = sessionStorage.getItem("sonworks.intro.v2") === "1"; } catch {}
+    const finish = () => {
+      if (finished) return; finished = true;
+      try { sessionStorage.setItem("sonworks.intro.v2", "1"); } catch {}
+      splashEl.classList.add("hide"); main.classList.add("ready");
+      setTimeout(() => splashEl.remove(), 550);
+    };
+    if (shown || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+    $("splash-skip").onclick = finish;
+    setTimeout(finish, 2200);
   })();
 
   // ---------- Seiten ----------
@@ -189,16 +195,20 @@
     document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.c1 === d.c1.toLowerCase() && b.dataset.c2 === d.c2.toLowerCase()));
     document.querySelector('meta[name="theme-color"]').content = d.c1;
   }
-  let saveTimer;
+  let saveTimer, designVersion = 0, designPending = false, saveChain = Promise.resolve();
   function changeDesign(patch) {
     const d = {...design, ...patch};
     if (!valid(d)) return;
+    const version = ++designVersion; designPending = true;
     applyDesign(d);
     localStorage.setItem("soncore.design", JSON.stringify(d));
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      try { await client.saveDesign(d); $("design-sync").textContent = client.mock ? "Demo: nur auf diesem Handy gespeichert." : "Gespeichert · gilt für Handy und PC."; }
-      catch { $("design-sync").textContent = "Auf dem Handy gespeichert; PC nicht erreichbar."; }
+    saveTimer = setTimeout(() => {
+      saveChain = saveChain.then(async () => {
+        if (version !== designVersion) return;
+        try { await client.saveDesign(d); if (version === designVersion) { designPending = false; $("design-sync").textContent = client.mock ? "Demo: nur auf diesem Handy gespeichert." : "Gespeichert · gilt für Handy und PC."; } }
+        catch { if (version === designVersion) $("design-sync").textContent = "Auf dem Handy gespeichert; PC nicht erreichbar."; }
+      });
     }, 400);
   }
   for (const [c1, c2] of PRESETS) {
@@ -213,7 +223,9 @@
   try { const saved = JSON.parse(localStorage.getItem("soncore.design") || "null"); if (valid(saved)) design = saved; } catch {}
   applyDesign(design);
   async function syncDesign() {
-    try { const d = await client.design(); if (valid(d) && JSON.stringify(d) !== JSON.stringify(design)) { applyDesign(d); localStorage.setItem("soncore.design", JSON.stringify(d)); } } catch {}
+    if (designPending) return;
+    const version = designVersion;
+    try { const d = await client.design(); if (!designPending && version === designVersion && valid(d) && JSON.stringify(d) !== JSON.stringify(design)) { applyDesign(d); localStorage.setItem("soncore.design", JSON.stringify(d)); } } catch {}
   }
 
   // ---------- Verbindung ----------
