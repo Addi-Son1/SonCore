@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#25292F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SonCore</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="holo">
+<div id="splash">
+  <video id="splash-video" src="splash.mp4" poster="icon-512.png" muted playsinline autoplay></video>
+  <button id="splash-skip">Überspringen</button>
+</div>
+<header>
+  <div class="brand">
+    <img class="brand-icon" src="icon-192.png" alt="">
+    <h1 class="holo-text">SonCore</h1>
+  </div>
+  <div class="top-right">
+    <label class="holo-switch"><input type="checkbox" id="holo-toggle" checked>Holo</label>
+    <div id="conn" class="conn conn--demo">Demo</div>
+  </div>
+</header>
+<main>
+  <section class="panel scan" id="job-card">
+    <div class="row"><span class="label">Aktueller Auftrag</span><span id="job-id" class="muted">–</span></div>
+    <div id="state" class="state state--idle">Bereit</div>
+    <p id="detail" class="detail">Kein Auftrag aktiv.</p>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <ol id="steps" class="steps"></ol>
+    <pre id="diff" class="diff"></pre>
+  </section>
+
+  <section class="panel scan" id="start-card">
+    <label class="label" for="fileset">Dateisatz</label>
+    <select id="fileset"></select>
+    <button id="btn-start" class="primary">Auftrag starten</button>
+    <p class="caption">Prototyp · KI simuliert · Projektdateien ändern sich erst nach deiner Freigabe</p>
+  </section>
+
+  <section class="panel scan actions" id="actions">
+    <button id="btn-approve" class="primary">Freigeben</button>
+    <button id="btn-correct" class="ghost" disabled>Korrektur anfordern</button>
+    <button id="btn-pause" disabled>Pause</button>
+    <button id="btn-resume" disabled>Fortsetzen</button>
+    <button id="btn-stop" class="danger" disabled>Stopp</button>
+  </section>
+
+  <section class="panel scan">
+    <div class="label">Verlauf</div>
+    <ul id="log" class="log"></ul>
+  </section>
+  <p class="footnote">SonCore läuft lokal auf deinem PC · diese App ist nur eine Fernbedienung</p>
+</main>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
