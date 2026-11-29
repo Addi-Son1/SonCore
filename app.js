@@ -272,6 +272,71 @@
     try { const d = await client.design(); if (!designPending && version === designVersion && valid(d) && JSON.stringify(d) !== JSON.stringify(design)) { applyDesign(d); localStorage.setItem("soncore.design", JSON.stringify(d)); } } catch {}
   }
 
+  // ---------- Geführte Einführung ----------
+  const TOUR_KEY = "sonworks.onboarding.v1";
+  const TOUR = [
+    {page: "start", target: "#composer", title: "Auftrag schreiben", text: "Hier schreibst du, was SonWorks für dich tun soll – z. B. „Füge einen Highscore-Bonus hinzu“. Mit dem Pfeil schickst du es ab."},
+    {page: "start", target: "#orbs", title: "Steuerung", text: "✓ gibt das Ergebnis frei, ✎ fordert eine Korrektur an, ⏸/▶ pausiert bzw. setzt fort, ■ stoppt. Der bunte + Knopf startet einen neuen Auftrag."},
+    {page: "start", target: "#btn-menu", title: "Mehr", text: "Dieser Knopf klappt seltenere Aktionen auf – z. B. einen abgeschlossenen Auftrag wieder aus dem Dashboard löschen."},
+    {page: "history", target: "#page-history .glass", title: "Verlauf", text: "Hier siehst du alles, was SonWorks bisher für dich gemacht hat."},
+    {page: "projects", target: "#page-projects .glass", title: "Projekte", text: "Die Dateisätze, die du am PC eingerichtet hast. Daraus wählst du, wenn du einen Auftrag startest."},
+    {page: "settings", open: "connection-settings", target: "#connection-settings", title: "Verbindung zum PC", text: "Hier verbindest du die App einmalig mit deinem SonWorks-PC – per QR-Code scannen oder Link einfügen."},
+    {page: "settings", open: "push-settings", target: "#push-settings", title: "Hinweise", text: "Aktiviere das, um einen Hinweis aufs Handy zu bekommen, sobald SonWorks deine Freigabe braucht – auch bei geschlossener App."}
+  ];
+  let tourIdx = 0, tourPrevTarget = null;
+  function tourGotoPage(page) {
+    const btn = document.querySelector('.tabs button[data-page="' + page + '"]');
+    if (btn && !btn.classList.contains("on")) btn.click();
+  }
+  function showTourStep(i) {
+    if (tourPrevTarget) tourPrevTarget.classList.remove("tour-target");
+    const step = TOUR[i];
+    tourGotoPage(step.page);
+    if (step.open) { const d = document.getElementById(step.open); if (d) d.open = true; }
+    requestAnimationFrame(() => {
+      const target = document.querySelector(step.target);
+      tourPrevTarget = target || null;
+      if (target) {
+        target.classList.add("tour-target");
+        target.scrollIntoView({behavior: "smooth", block: "center"});
+        // Karte weicht nach oben aus, wenn das Ziel sonst darunter verschwinden würde
+        setTimeout(() => {
+          const r = target.getBoundingClientRect();
+          $("tour").classList.toggle("top", r.top + r.height / 2 > innerHeight / 2);
+        }, 260);
+      }
+      $("tour-progress").textContent = (i + 1) + " / " + TOUR.length;
+      $("tour-title").textContent = step.title;
+      $("tour-text").textContent = step.text;
+      $("tour-next").textContent = i === TOUR.length - 1 ? "Fertig" : "Weiter";
+    });
+  }
+  function endTour() {
+    if (tourPrevTarget) tourPrevTarget.classList.remove("tour-target");
+    tourPrevTarget = null;
+    $("tour").hidden = true; $("tour-dim").hidden = true;
+    try { localStorage.setItem(TOUR_KEY, "1"); } catch {}
+  }
+  function startTour() {
+    tourIdx = 0; $("tour").hidden = false; $("tour-dim").hidden = false;
+    showTourStep(tourIdx);
+  }
+  $("tour-next").onclick = () => { tourIdx++; if (tourIdx >= TOUR.length) endTour(); else showTourStep(tourIdx); };
+  $("tour-skip").onclick = endTour;
+  $("btn-replay-tour").onclick = () => { tourGotoPage("start"); startTour(); };
+  function initTour() {
+    let already = false;
+    try { already = localStorage.getItem(TOUR_KEY) === "1"; } catch {}
+    if (already) return;
+    const main = document.querySelector("main");
+    const kickoff = () => setTimeout(startTour, 350);
+    if (main.classList.contains("ready")) kickoff();
+    else {
+      const mo = new MutationObserver(() => { if (main.classList.contains("ready")) { mo.disconnect(); kickoff(); } });
+      mo.observe(main, {attributes: true, attributeFilter: ["class"]});
+    }
+  }
+
   // ---------- Verbindung ----------
   function initQrScan() {
     let scanner = null;
@@ -365,7 +430,7 @@
       if (!confirm("Gespeicherte PC-Verbindung hier löschen? Die App läuft danach im Demo-Modus, bis du neu verbindest.")) return;
       window.SonCoreApi.forget(); location.reload();
     };
-    initQrScan(); setMode("start"); renderChat();
+    initQrScan(); setMode("start"); renderChat(); initTour();
     try {
       for (const n of await client.fileSets()) {
         $("fileset").add(new Option(n, n));

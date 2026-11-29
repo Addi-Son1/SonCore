@@ -175,4 +175,22 @@ input[type=password]{width:100%;min-height:44px;margin-top:6px;background:#00000
 body.glass-matt .tabs{background:#1a1e2ef2}
 .tabs button{display:flex;flex-direction:column;align-items:center;font-size:10px;gap:2px;color:#8f9cc0;min-width:64px}
 .tabs button.on{color:var(--c2);text-shadow:0 0 8px var(--c2)}
+
+/* Geführte Einführung */
+#tour-dim{position:fixed;inset:0;z-index:25;background:#05060ccc;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:opacity .25s}
+#tour-dim[hidden]{display:none}
+.tour-target{position:relative;z-index:30;pointer-events:none;border-radius:18px;
+  box-shadow:0 0 0 3px var(--c2),0 0 28px 4px color-mix(in srgb,var(--c2) 70%,transparent)!important;
+  transition:box-shadow .3s}
+#tour{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));top:auto;z-index:31;display:flex;justify-content:center;padding:0 14px;transition:top .25s,bottom .25s}
+#tour.top{top:calc(14px + env(safe-area-inset-top));bottom:auto}
+#tour[hidden]{display:none}
+.tour-card{width:100%;max-width:540px;background:var(--glass);-webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur));
+  border:1px solid #ffffff30;border-radius:20px;padding:16px 18px 14px;box-shadow:0 10px 30px #000000aa}
+.tour-step{font-size:11px;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.tour-card h3{font-size:17px;margin-bottom:4px}
+.tour-actions{display:flex;gap:10px;margin-top:12px}
+.tour-actions button{flex:1;min-height:44px;border-radius:14px}
+#btn-replay-tour{margin:8px 0}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -149,6 +149,7 @@
       <button type="button" id="btn-push-test" class="ghost" hidden>Hinweise testen</button>
       <p id="push-feedback" role="status" class="muted small"></p>
     </details>
+    <button type="button" id="btn-replay-tour" class="ghost">Einführung erneut anzeigen</button>
     <p class="footnote">SonWorks läuft lokal auf deinem PC · diese App ist nur eine Fernbedienung</p>
   </section>
 </main>
@@ -159,6 +160,22 @@
   <button data-page="projects"><svg class="i"><use href="#i-files"/></svg>Projekte</button>
   <button data-page="settings"><svg class="i"><use href="#i-gear"/></svg>Einstellungen</button>
 </nav>
+
+<!-- Geführte Einführung: dimmt die Seite ab und hebt beim ersten Start nacheinander
+     echte Bedienelemente hervor, mit kurzer Erklärung. Auch über "Einführung erneut
+     anzeigen" in den Einstellungen abrufbar. -->
+<div id="tour-dim" hidden></div>
+<div id="tour" hidden role="dialog" aria-label="Einführung">
+  <div class="tour-card">
+    <p class="tour-step" id="tour-progress"></p>
+    <h3 id="tour-title"></h3>
+    <p class="muted" id="tour-text"></p>
+    <div class="tour-actions">
+      <button type="button" id="tour-skip" class="ghost">Überspringen</button>
+      <button type="button" id="tour-next" class="primary">Weiter</button>
+    </div>
+  </div>
+</div>
 <script src="api.js"></script>
 <script src="app.js"></script>
 </body>
