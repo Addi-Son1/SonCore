@@ -97,7 +97,7 @@
     trackStep(s, def);
     $("state").textContent = def.label; $("state").className = "state state--" + def.tone;
     $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Noch kein Auftrag");
-    $("detail").textContent = s.jobId ? (s.fileSet ? "Dateisatz " + s.fileSet + " · Revision " + s.revision : "Revision " + s.revision) : "Tippe auf + und schreib, was SonCore tun soll.";
+    $("detail").textContent = s.jobId ? (s.fileSet ? "Dateisatz " + s.fileSet + " · Revision " + s.revision : "Revision " + s.revision) : "Tippe auf + und schreib, was SonWorks tun soll.";
     renderTimeline(s); renderDiff(s.diff);
 
     // Hexagon oben links: nur solange gearbeitet wird
@@ -116,7 +116,7 @@
     $("btn-pause").disabled = !can("pause");
     $("btn-new").disabled = busy;
     $("orb-hint").textContent = can("approve") ? "✓ freigeben · ✎ nachbessern · ■ stoppen"
-      : can("resume") ? "▶ weiter · ■ stoppen" : busy ? "SonCore arbeitet … ⏸ pausieren · ■ stoppen" : "+ neuer Auftrag";
+      : can("resume") ? "▶ weiter · ■ stoppen" : busy ? "SonWorks arbeitet … ⏸ pausieren · ■ stoppen" : "+ neuer Auftrag";
     if (busy && mode === "start") setMode(can("correct") ? "correct" : "none");
     if (!busy && mode !== "start") setMode("start");
     if (can("correct") && mode === "none") setMode("correct");
@@ -133,8 +133,8 @@
     mode = m;
     const box = $("message");
     box.disabled = m === "none"; $("btn-send").disabled = m === "none"; $("fileset").disabled = m !== "start";
-    box.placeholder = m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonCore fertig ist …" : "Neuer Auftrag …";
-    $("composer-mode").textContent = m === "correct" ? "Korrektur: SonCore arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonCore arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
+    box.placeholder = m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonWorks fertig ist …" : "Neuer Auftrag …";
+    $("composer-mode").textContent = m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
   }
 
   function setConn(kind) {
