@@ -32,8 +32,14 @@
   <details class="panel connection-settings" id="connection-settings">
     <summary>⚙ Verbindung zum PC einrichten</summary>
     <p class="detail">Browser und Home-Bildschirm-App können getrennte Einstellungen verwenden. Füge deinen persönlichen Verbindungslink hier einmal ein. Tailscale muss eingeschaltet sein.</p>
+    <button type="button" id="btn-scan" class="ghost">📷 Per QR-Code verbinden</button>
+    <div id="scanner" hidden>
+      <video id="scanner-video" muted playsinline></video>
+      <button type="button" id="btn-scan-cancel" class="ghost danger">Abbrechen</button>
+      <p id="scanner-feedback" role="status" class="detail"></p>
+    </div>
     <form id="connection-form">
-      <label class="label" for="connection-link">Persönlicher Verbindungslink</label>
+      <label class="label" for="connection-link">Oder: Persönlicher Verbindungslink</label>
       <input type="password" id="connection-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…/#host=…&amp;token=…" required>
       <button type="submit" class="primary">Verbindung speichern</button>
       <p id="connection-feedback" role="status" class="detail"></p>

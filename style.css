@@ -167,6 +167,10 @@ select,button,textarea{clip-path:none;border-radius:7px;background:linear-gradie
 @media(max-width:359px){body{padding-inline:13px}.panel{padding:16px}.intro h2{font-size:27px}.top-right{gap:6px}}
 .connection-settings{grid-column:1/-1}.connection-settings summary{cursor:pointer;font-size:14px}.connection-settings .detail{margin:12px 0}.connection-settings input{display:block;width:100%;min-height:48px;margin:10px 0 14px;padding:10px 12px;background:#191d21;color:#eee;border:1px solid #969696;border-radius:3px;font:inherit}
 #btn-disconnect{margin-top:10px;font-size:13px}
+#btn-scan{margin:8px 0}
+#scanner{margin:8px 0 14px}
+#scanner video{width:100%;max-height:50vh;border-radius:8px;background:#000;object-fit:cover}
+#scanner #btn-scan-cancel{margin-top:8px}
 main{grid-template-columns:minmax(0,1fr);min-width:0}.panel,.intro,header,.workspace-nav{min-width:0;max-width:100%}.caption{overflow-wrap:anywhere}.workspace-nav{width:100%}.intro .caption{white-space:normal}.top-right{max-width:100%}
 @media(min-width:700px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body.holo::after,.panel.scan::after{animation:none}*,*::before,*::after{transition:none!important}}

@@ -100,6 +100,36 @@
     poll();
   }
 
+  // QR-Scan: lädt die Kamera-Bibliothek erst bei Bedarf (nicht bei jedem Öffnen der App),
+  // liest denselben persönlichen Verbindungslink, den man sonst per Hand einfügt, und
+  // übergibt ihn an dieselbe Prüfung/Speicherung wie das Formular (configure()).
+  function initQrScan() {
+    let scanner = null;
+    const feedback = $("scanner-feedback");
+    const stop = () => { scanner?.stop(); scanner?.destroy(); scanner = null; $("scanner").hidden = true; };
+    $("btn-scan").onclick = async () => {
+      feedback.textContent = "";
+      $("scanner").hidden = false;
+      try {
+        const {default: QrScanner} = await import("./qr-scanner.min.js");
+        if (!(await QrScanner.hasCamera())) throw new Error("Keine Kamera gefunden.");
+        scanner = new QrScanner($("scanner-video"), result => {
+          try {
+            window.SonCoreApi.configure(result.data);
+            stop();
+            location.reload();
+          } catch (error) { feedback.textContent = error.message; }
+        }, {highlightScanRegion: true, highlightCodeOutline: true, preferredCamera: "environment"});
+        await scanner.start();
+      } catch (error) {
+        feedback.textContent = error?.name === "NotAllowedError"
+          ? "Kamerazugriff wurde verweigert. In den iPhone-Einstellungen für diese App erlauben."
+          : (error?.message || "Kamera konnte nicht gestartet werden.");
+      }
+    };
+    $("btn-scan-cancel").onclick = stop;
+  }
+
   function initHoloToggle() {
     const saved = localStorage.getItem("soncore.holo");
     const on = saved !== "off";
@@ -131,6 +161,7 @@
       window.SonCoreApi.forget();
       location.reload();
     };
+    initQrScan();
     try { for (const n of await client.fileSets()) $("fileset").add(new Option(n, n)); } catch { log("⚠ Dateisätze nicht ladbar."); }
     $("btn-start").onclick = () => send("start");
     for (const a of ["approve", "correct", "pause", "resume", "stop"]) $("btn-" + a).onclick = () => send(a);
