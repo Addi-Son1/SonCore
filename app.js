@@ -154,10 +154,19 @@
     $("composer-mode").textContent = m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
   }
 
+  let offStreak = 0;
   function setConn(kind) {
     const label = {demo: "Demo", on: "verbunden", off: "getrennt", auth: "Schlüssel ungültig"}[kind];
     $("conn").className = "conn conn--" + kind; $("conn").textContent = label;
     $("conn-mini").textContent = label; $("conn-mini").className = "state state--" + (kind === "on" ? "ok" : kind === "demo" ? "idle" : "bad");
+    // Hält "getrennt" trotz echter Erreichbarkeit über Safari manchmal an (iOS merkt sich
+    // fehlgeschlagene Namensauflösungen installierter Home-Bildschirm-Apps zwischen) –
+    // nach ein paar erfolglosen Versuchen in der installierten App einen konkreten Tipp zeigen.
+    offStreak = kind === "off" ? offStreak + 1 : 0;
+    if (offStreak === 4 && matchMedia("(display-mode: standalone)").matches) {
+      $("connection-settings").open = true;
+      $("connection-feedback").textContent = "PC weiterhin nicht erreichbar. Falls derselbe Link in Safari funktioniert, hilft oft: iPhone einmal neu starten (iOS merkt sich fehlgeschlagene Verbindungsversuche installierter Apps zwischen).";
+    }
   }
 
   async function poll() {
@@ -334,9 +343,12 @@
     try {
       const reg = await navigator.serviceWorker.ready;
       const localSub = await reg.pushManager.getSubscription();
-      const key = await client.pushKey();
-      if (key.subscribed) setPushUi(true);
-      else if (localSub && Notification.permission === "granted") await enablePush(true); // Host hat die Anmeldung verloren (z.B. 410) – still neu anmelden
+      // Nur die eigene, lokale Anmeldung dieses Geräts zählt für "An" – der Host kennt
+      // immer nur die letzte Anmeldung insgesamt (ein Nutzer fürs MVP). Nach einer
+      // Neuinstallation ist sie hier leer, auch wenn der Host noch "subscribed" sagt
+      // (das war die alte, gelöschte Installation; ein Test ginge dann ins Leere).
+      if (localSub) { setPushUi(true); return; }
+      if (Notification.permission === "granted") await enablePush(true); // Berechtigung schon da (z.B. nach Host-Neustart/410) – still neu anmelden
       else setPushUi(false);
     } catch { setPushUi(false); }
   }
