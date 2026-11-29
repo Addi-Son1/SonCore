@@ -1,4 +1,4 @@
-const CACHE = "soncore-v4-desktop-holo";
+const CACHE = "soncore-v5-home-connection";
 const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "splash.mp4"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -10,4 +10,3 @@ self.addEventListener("fetch", e => {
   e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request)));
 });
-

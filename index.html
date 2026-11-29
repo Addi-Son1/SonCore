@@ -29,6 +29,16 @@
   </div>
 </header>
 <main>
+  <details class="panel connection-settings" id="connection-settings">
+    <summary>⚙ Verbindung zum PC einrichten</summary>
+    <p class="detail">Browser und Home-Bildschirm-App können getrennte Einstellungen verwenden. Füge deinen persönlichen Verbindungslink hier einmal ein. Tailscale muss eingeschaltet sein.</p>
+    <form id="connection-form">
+      <label class="label" for="connection-link">Persönlicher Verbindungslink</label>
+      <input type="password" id="connection-link" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…/#host=…&amp;token=…" required>
+      <button type="submit" class="primary">Verbindung speichern</button>
+      <p id="connection-feedback" role="status" class="detail"></p>
+    </form>
+  </details>
   <nav class="workspace-nav" aria-label="Arbeitsbereich"><a href="#job-card" class="active">▦ Dashboard</a><a href="#start-card">☷ Aufträge</a><a href="#actions">◇ Freigabe</a><a href="#history-card">▤ Verlauf</a></nav>
   <section class="intro"><p class="muted">Arbeitsbereich / Dashboard</p><h2>Alles Wichtige im Blick.</h2><p>Dein Projekt, der aktuelle Auftrag und die nächsten Schritte.</p><p class="caption" id="mode-note">Projektdateien ändern sich erst nach deiner Freigabe</p></section>
   <section class="panel scan" id="job-card">
@@ -68,4 +78,3 @@
 <script src="app.js"></script>
 </body>
 </html>
-
