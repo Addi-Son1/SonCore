@@ -23,9 +23,13 @@ body.glass-matt{--glass:#1a1e2ef2;--blur:0px}
 header,main,.date{position:relative;z-index:1}
 
 /* Splash */
-#splash{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#splash{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 30% 20%,color-mix(in srgb,var(--c1) 38%,transparent),transparent 65%),radial-gradient(ellipse at 80% 80%,color-mix(in srgb,var(--c2) 32%,transparent),transparent 65%),var(--base);display:flex;align-items:center;justify-content:center;transition:opacity .5s}
 #splash.hide{opacity:0;pointer-events:none}
-#splash video{width:100%;height:100%;object-fit:contain}
+.intro-brand{width:min(86vw,440px);text-align:center;animation:brand-arrive 1.8s ease-out both}
+.intro-brand img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 16px color-mix(in srgb,var(--c1) 40%,transparent))}
+.intro-brand span{display:block;letter-spacing:.2em;color:var(--muted);font-size:11px;margin-top:16px}
+@keyframes brand-arrive{from{opacity:0;transform:translateY(12px) scale(.94);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.intro-brand{animation:none}}
 #splash-skip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));right:20px;padding:8px 16px;font-size:.78rem;color:var(--muted);background:#ffffff14;border:1px solid #ffffff30;border-radius:99px}
 main{opacity:0;transition:opacity .4s}main.ready{opacity:1}
 
@@ -37,7 +41,9 @@ button:disabled{opacity:.32;cursor:default}
 .muted{color:var(--muted);font-size:13px}.small{font-size:12px}
 
 header{display:flex;align-items:center;gap:10px;padding:14px 6px 0}
-header h1{font-size:28px;font-weight:700;letter-spacing:-.5px}
+header h1{font-size:28px;font-weight:700;letter-spacing:-.5px;min-width:0;flex:1}
+.brand-panel{background:linear-gradient(135deg,color-mix(in srgb,var(--c1) 25%,#151925),color-mix(in srgb,var(--c2) 20%,#151925));border:1px solid color-mix(in srgb,var(--c1) 50%,#ffffff30);border-radius:12px;padding:6px 12px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:0 0 18px color-mix(in srgb,var(--c2) 12%,transparent);transition:background .3s,border-color .3s}
+.brand-panel img{display:block;width:100%;max-width:210px;height:auto;max-height:64px;object-fit:contain;margin:auto}
 .date{padding:0 6px 12px;font-size:12px;color:var(--muted)}
 .hex{width:40px;height:44px;position:relative;display:grid;place-items:center;flex:none}
 .hex svg{position:absolute;inset:0;width:100%;height:100%}
