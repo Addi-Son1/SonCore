@@ -36,7 +36,7 @@
     ApplyingPatch:      {label: "Patch wird angewendet",   tone: "run",  step: 2,  can: ["stop"]},
     Testing:            {label: "Teste Ergebnis",          tone: "run",  step: 3,  can: ["pause", "stop"]},
     Reviewing:          {label: "KI-Prüfer arbeitet",      tone: "run",  step: 4,  can: ["pause", "stop"]},
-    AwaitingAnswer:      {label: "Wartet auf Antwort",      tone: "wait", step: -2, can: ["stop"]},
+    AwaitingAnswer:      {label: "Wartet auf Antwort",      tone: "wait", step: -2, can: ["answer", "stop"]},
     AwaitingApproval:    {label: "Wartet auf Freigabe",     tone: "wait", step: 5,  can: ["approve", "correct", "stop"]},
     Integrating:         {label: "Übernehme ins Projekt",   tone: "run",  step: 6,  can: ["stop"]},
     Paused:             {label: "Pausiert",                tone: "wait", step: -2, can: ["resume", "stop"]},

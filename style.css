@@ -100,6 +100,10 @@ h3{font-size:17px;margin:2px 0 2px}
 .timeline li.now time{color:#e3dbff}
 .diff{display:none;margin-top:8px;background:#00000045;border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;overflow:auto;max-height:260px;white-space:pre}
 .diff.show{display:block}.diff .add{color:var(--ok)}.diff .del{color:var(--bad)}
+.question{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#ffffff12;font-size:14px}
+.question[hidden],.resolutions[hidden]{display:none}
+.resolutions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.resolution{padding:8px 14px;border-radius:99px;background:#ffffff1c;border:1px solid #ffffff30;font-size:13px}
 
 /* Kreis-Tasten */
 .orbs{position:relative;z-index:1;display:flex;justify-content:center;align-items:center;gap:13px;margin:6px 0 2px}

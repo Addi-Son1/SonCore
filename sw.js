@@ -1,4 +1,4 @@
-const CACHE = "sonworks-v13-push";
+const CACHE = "sonworks-v14-resolve-answer";
 const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "manifest.webmanifest", "sonworks-logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "qr-scanner.min.js", "qr-scanner-worker.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

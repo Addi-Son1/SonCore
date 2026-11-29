@@ -115,6 +115,20 @@
     $("state").textContent = def.label; $("state").className = "state state--" + def.tone;
     $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Noch kein Auftrag");
     $("detail").textContent = s.jobId ? (s.fileSet ? "Dateisatz " + s.fileSet + " · Revision " + s.revision : "Revision " + s.revision) : "Tippe auf + und schreib, was SonWorks tun soll.";
+    // Rückfrage der KI und angebotene Lösungen (Blockiert/ungewiss) kommen vom Host; nur diese sind erlaubt.
+    $("question").hidden = !s.question; $("question").textContent = s.question ? "Rückfrage: " + s.question : "";
+    const res = Array.isArray(s.resolutions) ? s.resolutions : [];
+    const resKey = s.jobId + "|" + s.revision + "|" + res.map(r => r.id).join(",");
+    if ($("resolutions").dataset.key !== resKey) {
+      $("resolutions").dataset.key = resKey;
+      $("resolutions").replaceChildren(...res.map(r => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "resolution"; b.textContent = r.label;
+        b.onclick = () => send("resolve", null, r);
+        return b;
+      }));
+    }
+    $("resolutions").hidden = res.length === 0;
     renderTimeline(s); renderDiff(s.diff);
 
     // Hexagon oben links: nur solange gearbeitet wird
@@ -133,9 +147,13 @@
     $("btn-pause").disabled = !can("pause");
     $("btn-new").disabled = busy;
     $("orb-hint").textContent = can("approve") ? "✓ freigeben · ✎ nachbessern · ■ stoppen"
+      : can("answer") ? "Antwort unten eingeben · ■ stoppen"
+      : res.length ? "Lösung oben wählen · ■ stoppen"
       : can("resume") ? "▶ weiter · ■ stoppen" : busy ? "SonWorks arbeitet … ⏸ pausieren · ■ stoppen" : "+ neuer Auftrag";
-    if (busy && mode === "start") setMode(can("correct") ? "correct" : "none");
+    if (busy && mode === "start") setMode(can("answer") ? "answer" : can("correct") ? "correct" : "none");
     if (!busy && mode !== "start") setMode("start");
+    if (can("answer") && mode !== "answer") setMode("answer");
+    if (!can("answer") && mode === "answer") setMode(can("correct") ? "correct" : "none");
     if (can("correct") && mode === "none") setMode("correct");
 
     if (s.state + "|" + s.revision !== last) {
@@ -150,8 +168,8 @@
     mode = m;
     const box = $("message");
     box.disabled = m === "none"; $("btn-send").disabled = m === "none"; $("fileset").disabled = m !== "start";
-    box.placeholder = m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonWorks fertig ist …" : "Neuer Auftrag …";
-    $("composer-mode").textContent = m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
+    box.placeholder = m === "answer" ? "Deine Antwort …" : m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonWorks fertig ist …" : "Neuer Auftrag …";
+    $("composer-mode").textContent = m === "answer" ? "Antwort: SonWorks arbeitet danach weiter." : m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
   }
 
   let offStreak = 0;
@@ -198,11 +216,13 @@
     if (lastRaw) render(lastRaw);
   };
 
-  async function send(action, text) {
+  async function send(action, text, resolution) {
     if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;
     if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return false;
+    if (action === "resolve" && !confirm(resolution.label + "?")) return false;
     const payload = {action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value};
-    if (action === "start" || action === "correct") payload.instruction = text;
+    if (action === "start" || action === "correct" || action === "answer") payload.instruction = text;
+    if (action === "resolve") payload.option = resolution.id;
     if (action === "approve") payload.approvalId = cur.approvalId;
     try {
       const r = await client.command(payload);
@@ -220,7 +240,7 @@
     const text = $("message").value.trim();
     if (!text) { $("message").focus(); return; }
     say(text, "me");
-    if (await send(mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
+    if (await send(mode === "answer" ? "answer" : mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
   };
 
   // ---------- Design: zwei Farben, Mischung, Glas (gilt für Handy und PC) ----------
