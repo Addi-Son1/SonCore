@@ -12,10 +12,26 @@ html{background:var(--base)}
 body{min-height:100vh;color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
   padding:env(safe-area-inset-top) 14px calc(96px + env(safe-area-inset-bottom));max-width:600px;margin:0 auto;background-attachment:fixed}
 body:after{content:"";position:fixed;inset:0;background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px);pointer-events:none;z-index:0}
-body.mix-clouds{background:
-  radial-gradient(circle at 15% 0%,color-mix(in srgb,var(--c1) 55%,transparent),transparent 50%),
-  radial-gradient(circle at 100% 55%,color-mix(in srgb,var(--c2) 40%,transparent),transparent 50%),
-  radial-gradient(circle at 0% 100%,color-mix(in srgb,var(--c1) 30%,var(--c2) 20%),transparent 50%),var(--base) fixed}
+/* "Wolken" ist jetzt ein echter Holo-Blaseneffekt: mehrere weiche, schimmernde
+   Blasen schweben langsam umher und schillern in der Farbe (statt einem
+   einzelnen starren Verlaufs-"Streifen"). Die Fläche selbst bleibt dunkel,
+   die Blasen liefern die Farbe. */
+body.mix-clouds{background:var(--base) fixed}
+.holo-bubbles{display:none}
+body.mix-clouds .holo-bubbles{display:block;position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.holo-bubbles span{position:absolute;border-radius:50%;mix-blend-mode:screen;opacity:.55;
+  background:radial-gradient(circle at 35% 32%,#ffffffd9,var(--c2) 38%,var(--c1) 72%,transparent 78%);
+  animation:bubble-float 26s ease-in-out infinite, bubble-shimmer 11s ease-in-out infinite;will-change:transform,filter}
+.holo-bubbles span:nth-child(1){width:48vw;height:48vw;left:-12vw;top:-8vw;animation-duration:27s,12s}
+.holo-bubbles span:nth-child(2){width:36vw;height:36vw;right:-9vw;top:6vw;opacity:.5;animation-duration:22s,9s;animation-delay:-4s,-2s}
+.holo-bubbles span:nth-child(3){width:30vw;height:30vw;left:8vw;top:44vw;animation-duration:31s,13s;animation-delay:-9s,-5s}
+.holo-bubbles span:nth-child(4){width:42vw;height:42vw;right:-8vw;bottom:-6vw;animation-duration:25s,10s;animation-delay:-15s,-3s}
+.holo-bubbles span:nth-child(5){width:22vw;height:22vw;left:42vw;top:16vw;opacity:.4;animation-duration:19s,8s;animation-delay:-3s,-6s}
+.holo-bubbles span:nth-child(6){width:26vw;height:26vw;left:-6vw;bottom:12vw;opacity:.45;animation-duration:33s,14s;animation-delay:-20s,-1s}
+@keyframes bubble-float{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(5%,-7%) scale(1.08)}50%{transform:translate(-4%,5%) scale(.92)}75%{transform:translate(-7%,-3%) scale(1.05)}}
+@keyframes bubble-shimmer{0%{filter:blur(38px) hue-rotate(0deg) saturate(1.15)}50%{filter:blur(46px) hue-rotate(55deg) saturate(1.6)}100%{filter:blur(38px) hue-rotate(-18deg) saturate(1.15)}}
+@media (prefers-reduced-motion:reduce){.holo-bubbles span{animation:none;filter:blur(40px)}}
+
 body.mix-linear{background:linear-gradient(170deg,color-mix(in srgb,var(--c1) 70%,var(--base)),color-mix(in srgb,var(--c2) 60%,var(--base))) fixed}
 body.mix-solid{background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--c1) 45%,var(--base)),var(--base) 75%) fixed}
 body.glass-milk{--glass:linear-gradient(135deg,#ffffff38,#ffffff22);--blur:22px}
