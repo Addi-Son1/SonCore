@@ -113,6 +113,18 @@
 
   (async () => {
     initHoloToggle();
+    $("connection-settings").open = client.mock;
+    $("connection-form").onsubmit = e => {
+      e.preventDefault();
+      try {
+        window.SonCoreApi.configure($("connection-link").value);
+        $("connection-link").value = "";
+        location.reload();
+      } catch (error) {
+        $("connection-link").value = "";
+        $("connection-feedback").textContent = error.message;
+      }
+    };
     try { for (const n of await client.fileSets()) $("fileset").add(new Option(n, n)); } catch { log("⚠ Dateisätze nicht ladbar."); }
     $("btn-start").onclick = () => send("start");
     for (const a of ["approve", "correct", "pause", "resume", "stop"]) $("btn-" + a).onclick = () => send(a);
@@ -121,4 +133,3 @@
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();
-
