@@ -225,6 +225,19 @@
 
   // ---------- Design: zwei Farben, Mischung, Glas (gilt für Handy und PC) ----------
   const PRESETS = [["#7f5cff", "#00d5ff"], ["#ff4f8b", "#ffb547"], ["#2bd99f", "#3b82ff"], ["#8a94a3", "#dfe6ef"], ["#ff5d3b", "#7f5cff"], ["#00d5ff", "#7dffb2"]];
+  // Vollständige Design-Pakete (Farben+Mischung+Glas) – ein Tipp setzt alles zusammen,
+  // statt die drei Regler einzeln zu bedienen. "Holo Classic" ist eine Erinnerung an das
+  // ursprüngliche graue Holo-V3-Design der Desktop-App.
+  const THEMES = [
+    {name: "Aurora", c1: "#7f5cff", c2: "#00d5ff", mix: "clouds", glass: "clear"},
+    {name: "Sonnenuntergang", c1: "#ff4f8b", c2: "#ffb547", mix: "linear", glass: "milk"},
+    {name: "Tiefsee", c1: "#2bd99f", c2: "#3b82ff", mix: "clouds", glass: "clear"},
+    {name: "Lava", c1: "#ff5d3b", c2: "#7f5cff", mix: "linear", glass: "clear"},
+    {name: "Minze", c1: "#00d5ff", c2: "#7dffb2", mix: "clouds", glass: "milk"},
+    {name: "Holo Classic", c1: "#4da3ff", c2: "#9fe6ff", mix: "solid", glass: "matt"},
+    {name: "Mitternacht", c1: "#3b3f6b", c2: "#6c63ff", mix: "solid", glass: "matt"},
+    {name: "Mono", c1: "#8a94a3", c2: "#dfe6ef", mix: "solid", glass: "matt"}
+  ];
   const HEX = /^#[0-9a-fA-F]{6}$/;
   let design = {c1: "#7f5cff", c2: "#00d5ff", mix: "clouds", glass: "clear"};
   function valid(d) { return d && HEX.test(d.c1) && HEX.test(d.c2) && ["clouds", "linear", "solid"].includes(d.mix) && ["clear", "milk", "matt"].includes(d.glass); }
@@ -237,6 +250,7 @@
     document.querySelectorAll("#mix button").forEach(b => b.classList.toggle("on", b.dataset.v === d.mix));
     document.querySelectorAll("#glass button").forEach(b => b.classList.toggle("on", b.dataset.v === d.glass));
     document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.c1 === d.c1.toLowerCase() && b.dataset.c2 === d.c2.toLowerCase()));
+    document.querySelectorAll("#themes button").forEach(b => b.classList.toggle("on", b.dataset.c1 === d.c1.toLowerCase() && b.dataset.c2 === d.c2.toLowerCase() && b.dataset.mix === d.mix && b.dataset.glass === d.glass));
     document.querySelector('meta[name="theme-color"]').content = d.c1;
   }
   let saveTimer, designVersion = 0, designPending = false, saveChain = Promise.resolve();
@@ -259,6 +273,14 @@
     const b = document.createElement("button");
     b.dataset.c1 = c1; b.dataset.c2 = c2; b.style.background = `linear-gradient(135deg,${c1} 50%,${c2} 50%)`; b.setAttribute("aria-label", "Farbvorlage");
     b.onclick = () => changeDesign({c1, c2}); $("presets").append(b);
+  }
+  for (const t of THEMES) {
+    const b = document.createElement("button");
+    b.dataset.c1 = t.c1; b.dataset.c2 = t.c2; b.dataset.mix = t.mix; b.dataset.glass = t.glass;
+    b.style.background = `linear-gradient(135deg,${t.c1},${t.c2})`;
+    b.innerHTML = `<span>${t.name}</span>`;
+    b.onclick = () => changeDesign({c1: t.c1, c2: t.c2, mix: t.mix, glass: t.glass});
+    $("themes").append(b);
   }
   $("c1").oninput = e => changeDesign({c1: e.target.value});
   $("c2").oninput = e => changeDesign({c2: e.target.value});

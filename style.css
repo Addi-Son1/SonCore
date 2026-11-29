@@ -165,6 +165,12 @@ input[type=password]{width:100%;min-height:44px;margin-top:6px;background:#00000
 .presets{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 .presets button{width:36px;height:36px;border-radius:50%;border:2px solid transparent}
 .presets button.on{border-color:#fff;box-shadow:0 0 10px #fff8}
+
+/* Themen: vollständige Design-Pakete (Farben+Mischung+Glas), ein Tipp genügt */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin-top:4px}
+.themes button{aspect-ratio:1/.8;border-radius:14px;border:2px solid #ffffff22;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:6px}
+.themes button span{position:relative;z-index:1;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000c}
+.themes button.on{border-color:#fff;box-shadow:0 0 12px #fff8}
 .seg{display:flex;background:#ffffff10;border:1px solid #ffffff22;border-radius:12px;padding:3px}
 .seg button{flex:1;padding:8px 0;font-size:13px;border-radius:9px;color:var(--muted)}
 .seg button.on{background:#ffffff26;color:#fff;font-weight:600}
