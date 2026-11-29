@@ -96,9 +96,20 @@
     el.classList.add("show");
   }
 
+  // ---------- Abgeschlossene Aufträge aus dem Dashboard löschen (bleibt am PC/Discord erhalten) ----------
+  const loadDismissed = () => { try { return JSON.parse(localStorage.getItem("soncore.dismissed") || "[]"); } catch { return []; } };
+  let dismissed = loadDismissed(), lastRaw = null;
+
   // ---------- Status ----------
-  function render(s) {
-    cur = s;
+  function render(rawS) {
+    cur = rawS;
+    const jobKey = rawS.jobId ? rawS.jobId + "|" + rawS.revision : null;
+    const isDone = FINAL.includes(rawS.state);
+    const wasDismissed = isDone && jobKey && dismissed.includes(jobKey);
+    $("btn-delete-job").hidden = !(isDone && jobKey && !wasDismissed);
+    // Gelöscht heißt: auf diesem Handy wie "kein Auftrag" anzeigen. Der echte Zustand bleibt
+    // unverändert (Host/Discord), und `cur` oben bleibt der echte Auftrag für etwaige Aktionen.
+    const s = wasDismissed ? {state: "Idle", jobId: null, revision: 0, detail: "", fileSet: null} : rawS;
     const def = STATES[s.state] || STATES.Idle;
     trackStep(s, def);
     $("state").textContent = def.label; $("state").className = "state state--" + def.tone;
@@ -150,9 +161,33 @@
   }
 
   async function poll() {
-    try { render(await client.status()); setConn(client.mock ? "demo" : "on"); }
+    try { const s = await client.status(); lastRaw = s; render(s); setConn(client.mock ? "demo" : "on"); }
     catch (e) { setConn(String(e.message) === "401" ? "auth" : "off"); }
   }
+
+  // ---------- Mehr-Menü: Rundknopf öffnet einen Fächer kleinerer Blasen darüber ----------
+  function layoutFan() {
+    const items = [...$("orb-fan").children].filter(el => !el.hidden);
+    const n = items.length, radius = 54, spread = n > 1 ? 70 : 0, start = -90 - spread / 2;
+    items.forEach((el, i) => {
+      const deg = n > 1 ? start + (spread * i) / (n - 1) : -90;
+      const rad = deg * Math.PI / 180;
+      el.style.setProperty("--fx", (Math.cos(rad) * radius).toFixed(1) + "px");
+      el.style.setProperty("--fy", (Math.sin(rad) * radius).toFixed(1) + "px");
+    });
+  }
+  function closeFan() { $("orb-menu").classList.remove("open"); $("btn-menu").setAttribute("aria-expanded", "false"); }
+  function openFan() { layoutFan(); $("orb-menu").classList.add("open"); $("btn-menu").setAttribute("aria-expanded", "true"); }
+  $("btn-menu").onclick = e => { e.stopPropagation(); $("orb-menu").classList.contains("open") ? closeFan() : openFan(); };
+  document.addEventListener("click", e => { if (!$("orb-menu").contains(e.target)) closeFan(); });
+  $("btn-delete-job").onclick = () => {
+    closeFan();
+    if (!cur.jobId) return;
+    if (!confirm("Diesen abgeschlossenen Auftrag aus dem Dashboard löschen? Am PC/Discord bleibt alles erhalten.")) return;
+    const key = cur.jobId + "|" + cur.revision;
+    if (!dismissed.includes(key)) { dismissed.push(key); dismissed = dismissed.slice(-20); localStorage.setItem("soncore.dismissed", JSON.stringify(dismissed)); }
+    if (lastRaw) render(lastRaw);
+  };
 
   async function send(action, text) {
     if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;

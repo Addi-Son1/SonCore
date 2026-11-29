@@ -32,6 +32,8 @@
   <symbol id="i-files" viewBox="0 0 24 24"><path d="M4 4h10l4 4v12H4z"/><path d="M14 4v4h4"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M7 7l1 13a1 1 0 001 1h6a1 1 0 001-1l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 </svg>
 
 <header>
@@ -55,13 +57,19 @@
       <pre id="diff" class="diff"></pre>
     </details>
 
-    <div class="orbs" role="toolbar" aria-label="Steuerung">
+    <div class="orbs" id="orbs" role="toolbar" aria-label="Steuerung">
       <button class="orb" id="btn-correct" aria-label="Nachbessern" title="Nachbessern"><svg class="i"><use href="#i-fix"/></svg></button>
       <button class="orb" id="btn-pause" aria-label="Pause" title="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
       <button class="orb" id="btn-resume" aria-label="Weiter" title="Weiter" hidden><svg class="i"><use href="#i-play"/></svg></button>
       <button class="orb go" id="btn-approve" aria-label="Freigeben" title="Freigeben"><svg class="i"><use href="#i-ok"/></svg></button>
       <button class="orb x" id="btn-stop" aria-label="Stoppen" title="Stoppen"><svg class="i"><use href="#i-stop"/></svg></button>
       <button class="orb new" id="btn-new" aria-label="Neuer Auftrag" title="Neuer Auftrag"><svg class="i"><use href="#i-plus"/></svg></button>
+      <div class="orb-menu" id="orb-menu">
+        <button class="orb menu" id="btn-menu" aria-label="Mehr" aria-expanded="false" title="Mehr"><svg class="i"><use href="#i-menu"/></svg></button>
+        <div class="orb-fan" id="orb-fan">
+          <button class="orb fan-item danger" id="btn-delete-job" aria-label="Auftrag aus dem Dashboard löschen" title="Löschen" hidden><svg class="i"><use href="#i-trash"/></svg></button>
+        </div>
+      </div>
     </div>
     <p class="orb-hint" id="orb-hint"></p>
 

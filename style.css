@@ -42,8 +42,9 @@ button:disabled{opacity:.32;cursor:default}
 
 header{display:flex;align-items:center;gap:10px;padding:14px 6px 0}
 header h1{font-size:28px;font-weight:700;letter-spacing:-.5px;min-width:0;flex:1}
-.brand-panel{background:linear-gradient(135deg,color-mix(in srgb,var(--c1) 25%,#151925),color-mix(in srgb,var(--c2) 20%,#151925));border:1px solid color-mix(in srgb,var(--c1) 50%,#ffffff30);border-radius:12px;padding:6px 12px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:0 0 18px color-mix(in srgb,var(--c2) 12%,transparent);transition:background .3s,border-color .3s}
-.brand-panel img{display:block;width:100%;max-width:210px;height:auto;max-height:64px;object-fit:contain;margin:auto}
+/* Logo frei auf dem Hintergrund, ohne eigenes Fenster/Kasten dahinter */
+.brand-panel{background:none;border:none;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.brand-panel img{display:block;width:auto;max-width:140px;height:auto;max-height:34px;object-fit:contain;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c2) 35%,transparent))}
 .date{padding:0 6px 12px;font-size:12px;color:var(--muted)}
 .hex{width:40px;height:44px;position:relative;display:grid;place-items:center;flex:none}
 .hex svg{position:absolute;inset:0;width:100%;height:100%}
@@ -96,6 +97,22 @@ h3{font-size:17px;margin:2px 0 2px}
 .orb.new{color:#fff;border:none;background:linear-gradient(135deg,#ff8fd8,var(--c1),var(--c2));box-shadow:0 0 16px color-mix(in srgb,var(--c1) 70%,transparent)}
 .orb[hidden]{display:none}
 .orb-hint{position:relative;z-index:1;text-align:center;font-size:11px;color:var(--muted);min-height:16px;margin-bottom:8px}
+
+/* Mehr-Menü: ein Rundknopf, der ein Bündel kleinerer Blasen in einem Fächer
+   darüber aufklappt (gleicher Orb-Stil, nur kleiner) – das generelle Muster
+   für seltenere/zusätzliche Aktionen, statt sie dauerhaft in die Reihe zu stellen. */
+.orb-menu{position:relative;width:48px;height:48px;flex:none}
+.orb.menu{color:var(--muted);border-color:#ffffff40;background:#ffffff0d;transition:transform .2s,color .2s}
+.orb-menu.open .orb.menu{color:var(--text);transform:rotate(90deg)}
+.orb-fan{position:absolute;left:50%;bottom:calc(100% + 8px);width:0;height:0;pointer-events:none}
+.orb-fan .orb{position:absolute;width:40px;height:40px;left:0;top:0;
+  --fx:0px;--fy:0px;
+  transform:translate(-50%,-50%) translate(var(--fx),var(--fy)) scale(.3);
+  opacity:0;transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .2s;pointer-events:none}
+.orb-fan .orb[hidden]{display:none!important}
+.orb-menu.open .orb-fan{pointer-events:auto}
+.orb-menu.open .orb-fan .orb:not([hidden]){opacity:1;pointer-events:auto;transform:translate(-50%,-50%) translate(var(--fx),var(--fy)) scale(1)}
+.orb-fan .orb.danger{color:var(--bad);border-color:#ff7a9599;background:#ff7a950d}
 
 /* Chat */
 .chat{display:flex;flex-direction:column;gap:6px}
