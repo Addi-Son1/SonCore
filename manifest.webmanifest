@@ -1,7 +1,7 @@
 {
-  "name": "SonCore",
-  "short_name": "SonCore",
-  "description": "Fernbedienung für deinen SonCore-Host",
+  "name": "SonWorks",
+  "short_name": "SonWorks",
+  "description": "Fernbedienung für deinen SonWorks-Host",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
