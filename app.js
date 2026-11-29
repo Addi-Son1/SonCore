@@ -47,6 +47,8 @@
     $("state").textContent = def.label;
     $("state").className = "state state--" + def.tone;
     $("detail").textContent = s.detail || "";
+    $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Starte deinen ersten Auftrag");
+    $("mode-note").textContent = (client.mock ? "DEMO · KI SIMULIERT · " : "LOKALER HOST · ") + "Projektdateien ändern sich erst nach deiner Freigabe";
     $("job-id").textContent = s.jobId || "–";
     const stepIdx = def.step >= 0 ? def.step : (s.resumeTo && STATES[s.resumeTo] ? STATES[s.resumeTo].step : -1);
     $("bar-fill").style.width = (s.state === "Completed" ? 100 : Math.max(0, stepIdx) / STEPS.length * 100) + "%";
@@ -119,3 +121,4 @@
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();
+
