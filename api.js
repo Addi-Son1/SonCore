@@ -141,7 +141,8 @@
     if (incomingToken) localStorage.setItem("soncore.token", incomingToken);
     history.replaceState(null, "", location.pathname);
   }
-  const host = localStorage.getItem("soncore.host");
+  const host = localStorage.getItem("soncore.host")?.replace(/\/+$/, "");
   const token = localStorage.getItem("soncore.token");
   window.SonCoreApi = {STEPS, STATES, client: host ? createHttp(host, token) : createMock()};
 })();
+
