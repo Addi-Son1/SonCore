@@ -1,4 +1,4 @@
-const CACHE = "sonworks-v18-my-pcs";
+const CACHE = "sonworks-v19-quick-approve";
 const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "manifest.webmanifest", "sonworks-logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "qr-scanner.min.js", "qr-scanner-worker.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -12,24 +12,39 @@ self.addEventListener("fetch", e => {
 });
 
 // Push-Hinweise vom SonCore-Host: Vertrag siehe Docs/Push_Benachrichtigungen_2026-11-29.md.
-// Payload: {"title":"SonWorks","body":"<Text>","jobId":"<id>"|null}
+// Payload: {"title":"SonWorks","body":"<Text>","jobId":"<id>"|null,"revision":number|null,"approvalId":"<id>"|null}
+// revision/approvalId sind optional (ältere Host-Versionen senden sie nicht) – ohne approvalId
+// gibt's nur den normalen Öffnen-Tipp, keinen "Freigeben"-Knopf auf der Benachrichtigung.
 self.addEventListener("push", e => {
-  let data = {title: "SonWorks", body: "Es gibt einen Hinweis.", jobId: null};
+  let data = {title: "SonWorks", body: "Es gibt einen Hinweis.", jobId: null, revision: null, approvalId: null};
   try { if (e.data) data = {...data, ...e.data.json()}; } catch {}
-  e.waitUntil(self.registration.showNotification(data.title, {
+  const opts = {
     body: data.body,
     icon: "icon-192.png",
     badge: "icon-192.png",
     tag: "soncore-" + (data.jobId || "test"),
-    data: {jobId: data.jobId}
-  }));
+    data: {jobId: data.jobId, revision: data.revision, approvalId: data.approvalId}
+  };
+  if (data.approvalId) opts.actions = [{action: "approve", title: "Freigeben"}];
+  e.waitUntil(self.registration.showNotification(data.title, opts));
 });
 
 self.addEventListener("notificationclick", e => {
   e.notification.close();
+  const {jobId, revision, approvalId} = e.notification.data || {};
+  const wantsApprove = e.action === "approve" && jobId && approvalId != null;
+  const quickUrl = wantsApprove
+    ? "./#action=approve&jobId=" + encodeURIComponent(jobId) + "&revision=" + encodeURIComponent(revision) + "&approvalId=" + encodeURIComponent(approvalId)
+    : "./";
   e.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({type: "window", includeUncontrolled: true});
-    for (const c of clientsList) { if ("focus" in c) return c.focus(); }
-    return self.clients.openWindow("./");
+    for (const c of clientsList) {
+      if ("focus" in c) {
+        await c.focus();
+        if (wantsApprove) c.postMessage({type: "sonworks-quick-approve", jobId, revision, approvalId});
+        return;
+      }
+    }
+    return self.clients.openWindow(quickUrl);
   })());
 });

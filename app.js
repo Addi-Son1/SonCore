@@ -236,6 +236,34 @@
     poll(); return true;
   }
 
+  // ---------- Freigeben direkt aus der Push-Benachrichtigung ----------
+  // Der "Freigeben"-Knopf auf der System-Benachrichtigung selbst ist schon die
+  // bewusste Entscheidung des Nutzers – deshalb hier kein zusätzliches confirm().
+  async function quickApprove(jobId, revision, approvalId) {
+    if (!jobId || String(cur.jobId) !== String(jobId) || String(cur.revision) !== String(revision)) {
+      say("⚠ Der Auftrag hat sich seit dem Hinweis geändert – bitte in der App prüfen.", "sys", "warn"); return;
+    }
+    if (!(STATES[cur.state]?.can || []).includes("approve")) {
+      say("⚠ Freigabe nicht mehr möglich – bitte Status prüfen.", "sys", "warn"); return;
+    }
+    try {
+      const r = await client.command({action: "approve", jobId, revision: cur.revision, approvalId, fileSet: cur.fileSet});
+      say(r.ok ? "✓ Direkt aus der Benachrichtigung freigegeben." : "⚠ " + r.error, "sys", r.ok ? "" : "warn");
+    } catch (e) { say(String(e.message) === "401" ? "⚠ Schlüssel ungültig – bitte neu verbinden." : "⚠ PC nicht erreichbar.", "sys", "warn"); }
+    poll();
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+    if (e.data?.type === "sonworks-quick-approve") quickApprove(e.data.jobId, e.data.revision, e.data.approvalId);
+  });
+  (function checkQuickApproveLink() {
+    const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
+    if (hp.get("action") !== "approve") return;
+    const jobId = hp.get("jobId"), revision = hp.get("revision"), approvalId = hp.get("approvalId");
+    history.replaceState(null, "", location.pathname);
+    // Status/Verbindung müssen erst einmal angekommen sein, bevor cur.jobId gesetzt ist.
+    setTimeout(() => quickApprove(jobId, revision, approvalId), 1200);
+  })();
+
   for (const a of ["approve", "pause", "resume", "stop"]) $("btn-" + a).onclick = () => send(a);
   $("btn-correct").onclick = () => { setMode("correct"); $("chat-card").open = true; $("message").focus(); };
   $("btn-new").onclick = () => { setMode("start"); $("chat-card").open = true; $("message").focus(); };
