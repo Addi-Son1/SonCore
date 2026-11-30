@@ -115,6 +115,20 @@
     $("state").textContent = def.label; $("state").className = "state state--" + def.tone;
     $("job-title").textContent = s.title || (s.jobId ? "Aktueller Auftrag" : "Noch kein Auftrag");
     $("detail").textContent = s.jobId ? (s.fileSet ? "Dateisatz " + s.fileSet + " · Revision " + s.revision : "Revision " + s.revision) : "Tippe auf + und schreib, was SonWorks tun soll.";
+    // Rückfrage der KI und angebotene Lösungen (Blockiert/ungewiss) kommen vom Host; nur diese sind erlaubt.
+    $("question").hidden = !s.question; $("question").textContent = s.question ? "Rückfrage: " + s.question : "";
+    const res = Array.isArray(s.resolutions) ? s.resolutions : [];
+    const resKey = s.jobId + "|" + s.revision + "|" + res.map(r => r.id).join(",");
+    if ($("resolutions").dataset.key !== resKey) {
+      $("resolutions").dataset.key = resKey;
+      $("resolutions").replaceChildren(...res.map(r => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "resolution"; b.textContent = r.label;
+        b.onclick = () => send("resolve", null, r);
+        return b;
+      }));
+    }
+    $("resolutions").hidden = res.length === 0;
     renderTimeline(s); renderDiff(s.diff);
 
     // Hexagon oben links: nur solange gearbeitet wird
@@ -133,9 +147,13 @@
     $("btn-pause").disabled = !can("pause");
     $("btn-new").disabled = busy;
     $("orb-hint").textContent = can("approve") ? "✓ freigeben · ✎ nachbessern · ■ stoppen"
+      : can("answer") ? "Antwort unten eingeben · ■ stoppen"
+      : res.length ? "Lösung oben wählen · ■ stoppen"
       : can("resume") ? "▶ weiter · ■ stoppen" : busy ? "SonWorks arbeitet … ⏸ pausieren · ■ stoppen" : "+ neuer Auftrag";
-    if (busy && mode === "start") setMode(can("correct") ? "correct" : "none");
+    if (busy && mode === "start") setMode(can("answer") ? "answer" : can("correct") ? "correct" : "none");
     if (!busy && mode !== "start") setMode("start");
+    if (can("answer") && mode !== "answer") setMode("answer");
+    if (!can("answer") && mode === "answer") setMode(can("correct") ? "correct" : "none");
     if (can("correct") && mode === "none") setMode("correct");
 
     if (s.state + "|" + s.revision !== last) {
@@ -150,13 +168,13 @@
     mode = m;
     const box = $("message");
     box.disabled = m === "none"; $("btn-send").disabled = m === "none"; $("fileset").disabled = m !== "start";
-    box.placeholder = m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonWorks fertig ist …" : "Neuer Auftrag …";
-    $("composer-mode").textContent = m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
+    box.placeholder = m === "answer" ? "Deine Antwort …" : m === "correct" ? "Was soll nachgebessert werden?" : m === "none" ? "Warte, bis SonWorks fertig ist …" : "Neuer Auftrag …";
+    $("composer-mode").textContent = m === "answer" ? "Antwort: SonWorks arbeitet danach weiter." : m === "correct" ? "Korrektur: SonWorks arbeitet das Ergebnis noch einmal nach." : m === "none" ? "Während SonWorks arbeitet, kannst du pausieren oder stoppen." : "Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.";
   }
 
   let offStreak = 0;
   function setConn(kind) {
-    const label = {demo: "Demo", on: "verbunden", off: "getrennt", auth: "Schlüssel ungültig"}[kind];
+    const label = {demo: "Demo", on: client.relay ? "verbunden · Server" : "verbunden", off: "getrennt", auth: "Schlüssel ungültig", pcoff: "PC offline"}[kind];
     $("conn").className = "conn conn--" + kind; $("conn").textContent = label;
     $("conn-mini").textContent = label; $("conn-mini").className = "state state--" + (kind === "on" ? "ok" : kind === "demo" ? "idle" : "bad");
     // Hält "getrennt" trotz echter Erreichbarkeit über Safari manchmal an (iOS merkt sich
@@ -171,7 +189,11 @@
 
   async function poll() {
     try { const s = await client.status(); lastRaw = s; render(s); setConn(client.mock ? "demo" : "on"); }
-    catch (e) { setConn(String(e.message) === "401" ? "auth" : "off"); }
+    catch (e) {
+      const m = String(e.message);
+      if (m === "account") { showAccountGate("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden."); return; }
+      setConn(m === "401" ? "auth" : m === "pc-offline" ? "pcoff" : "off");
+    }
   }
 
   // ---------- Mehr-Menü: Rundknopf öffnet einen Fächer kleinerer Blasen darüber ----------
@@ -198,11 +220,13 @@
     if (lastRaw) render(lastRaw);
   };
 
-  async function send(action, text) {
+  async function send(action, text, resolution) {
     if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;
     if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return false;
+    if (action === "resolve" && !confirm(resolution.label + "?")) return false;
     const payload = {action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value};
-    if (action === "start" || action === "correct") payload.instruction = text;
+    if (action === "start" || action === "correct" || action === "answer") payload.instruction = text;
+    if (action === "resolve") payload.option = resolution.id;
     if (action === "approve") payload.approvalId = cur.approvalId;
     try {
       const r = await client.command(payload);
@@ -220,7 +244,7 @@
     const text = $("message").value.trim();
     if (!text) { $("message").focus(); return; }
     say(text, "me");
-    if (await send(mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
+    if (await send(mode === "answer" ? "answer" : mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
   };
 
   // ---------- Design: zwei Farben, Mischung, Glas (gilt für Handy und PC) ----------
@@ -440,7 +464,37 @@
     } catch { setPushUi(false); }
   }
 
+  // ---------- SonWorks-Konto: ohne Anmeldung keine Nutzung (wie am PC) ----------
+  function showAccountGate(note) {
+    let register = false;
+    const gate = $("account-gate"); gate.hidden = false;
+    const render = () => {
+      $("gate-title").textContent = register ? "Konto erstellen" : "Bei SonWorks anmelden";
+      $("gate-text").textContent = note || (register ? "Für SonWorks brauchst du ein kostenloses Konto. Deine Projekte bleiben auf deinem PC." : "Melde dich mit deinem SonWorks-Konto an – dasselbe wie am PC.");
+      $("gate-name").hidden = !register; $("gate-repeat").hidden = !register;
+      $("gate-submit").textContent = register ? "Konto erstellen" : "Anmelden";
+      $("gate-toggle").textContent = register ? "Ich habe schon ein Konto – anmelden" : "Noch kein Konto? Jetzt erstellen";
+      $("gate-error").textContent = "";
+    };
+    $("gate-toggle").onclick = () => { register = !register; note = null; render(); };
+    $("gate-form").onsubmit = async e => {
+      e.preventDefault();
+      const email = $("gate-email").value.trim(), pw = $("gate-password").value;
+      if (!email || !pw) { $("gate-error").textContent = "Bitte E-Mail und Passwort eingeben."; return; }
+      if (register && pw !== $("gate-repeat").value) { $("gate-error").textContent = "Die Passwörter stimmen nicht überein."; return; }
+      $("gate-submit").disabled = true; $("gate-error").textContent = register ? "Konto wird erstellt …" : "Anmeldung läuft …";
+      const r = register ? await window.SonCoreApi.account.register(email, $("gate-name").value.trim(), pw) : await window.SonCoreApi.account.login(email, pw);
+      $("gate-submit").disabled = false;
+      if (r.ok) location.reload(); else $("gate-error").textContent = r.error;
+    };
+    render();
+  }
+
   (async () => {
+    const acc = window.SonCoreApi.account.current;
+    if (!acc) { showAccountGate(); return; }
+    $("account-name").textContent = acc.name + " · " + acc.email;
+    $("btn-logout").onclick = () => { if (confirm("Vom SonWorks-Konto abmelden?")) { window.SonCoreApi.account.logout(); location.reload(); } };
     $("connection-settings").open = client.mock;
     $("btn-disconnect").hidden = !window.SonCoreApi.connected;
     $("connection-form").onsubmit = e => {
@@ -460,7 +514,7 @@
       }
     } catch { say("⚠ Dateisätze nicht ladbar.", "sys", "warn"); }
     client.subscribe(() => poll());
-    setInterval(poll, 1500); poll();
+    setInterval(poll, client.relay ? 2000 : 1500); poll();   // über den Server etwas seltener, um ihn zu schonen
     syncDesign(); setInterval(syncDesign, 10000);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => initPush()).catch(() => setPushUi(false));
     else setPushUi(false);

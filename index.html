@@ -54,6 +54,8 @@
       <summary>Aktueller Auftrag <span id="state" class="state state--idle">Bereit</span></summary>
       <h3 id="job-title">Noch kein Auftrag</h3>
       <p id="detail" class="muted">Tippe unten auf + und schreib, was SonWorks tun soll.</p>
+      <p id="question" class="question" hidden></p>
+      <div id="resolutions" class="resolutions" hidden></div>
       <ol class="timeline" id="timeline"></ol>
       <pre id="diff" class="diff"></pre>
     </details>
@@ -131,7 +133,7 @@
     </details>
     <details class="glass" id="connection-settings">
       <summary>Verbindung zum PC <span id="conn-mini" class="state state--idle">Demo</span></summary>
-      <p class="muted">Am PC unter Einstellungen → Verbindung einrichten den QR-Code anzeigen und hier scannen. Tailscale muss an sein.</p>
+      <p class="muted">Am PC unter Einstellungen → Verbindung einrichten den QR-Code anzeigen und hier scannen. Die Verbindung läuft über dein SonWorks-Konto, Tailscale ist nicht nötig.</p>
       <button type="button" id="btn-scan" class="ghost"><svg class="i s"><use href="#i-cam"/></svg> Per QR-Code verbinden</button>
       <div id="scanner" hidden>
         <video id="scanner-video" muted playsinline></video>
@@ -145,6 +147,8 @@
         <p id="connection-feedback" role="status" class="muted"></p>
       </form>
       <button type="button" id="btn-disconnect" class="ghost danger" hidden>Verbindung trennen</button>
+      <p class="muted small" style="margin-top:12px">SonWorks-Konto: <span id="account-name"></span></p>
+      <button type="button" id="btn-logout" class="ghost">Vom Konto abmelden</button>
     </details>
     <details class="glass" id="push-settings">
       <summary>Hinweise <span id="push-mini" class="state state--idle">Aus</span></summary>
@@ -170,6 +174,20 @@
      echte Bedienelemente hervor, mit kurzer Erklärung. Auch über "Einführung erneut
      anzeigen" in den Einstellungen abrufbar. -->
 <div id="tour-dim" hidden></div>
+<div id="account-gate" hidden role="dialog" aria-label="SonWorks-Konto">
+  <form id="gate-form" class="tour-card gate-card" autocomplete="on">
+    <img src="sonworks-logo.png" alt="SonWorks" class="gate-logo">
+    <h3 id="gate-title"></h3>
+    <p class="muted" id="gate-text"></p>
+    <input type="email" id="gate-email" placeholder="E-Mail" autocomplete="username" required>
+    <input type="text" id="gate-name" placeholder="Dein Name (wird angezeigt)" autocomplete="nickname" hidden>
+    <input type="password" id="gate-password" placeholder="Passwort (mind. 10 Zeichen)" autocomplete="current-password" required>
+    <input type="password" id="gate-repeat" placeholder="Passwort wiederholen" autocomplete="new-password" hidden>
+    <p id="gate-error" class="gate-error" role="status"></p>
+    <button type="submit" id="gate-submit" class="primary">Anmelden</button>
+    <button type="button" id="gate-toggle" class="ghost">Noch kein Konto? Jetzt erstellen</button>
+  </form>
+</div>
 <div id="tour" hidden role="dialog" aria-label="Einführung">
   <div class="tour-card">
     <p class="tour-step" id="tour-progress"></p>
