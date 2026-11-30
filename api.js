@@ -185,6 +185,7 @@
       catch { throw new Error("offline"); }
       if (r.status === 401) { localStorage.removeItem("sonworks.account"); throw new Error("account"); }   // Konto-Anmeldung abgelaufen
       if (r.status === 404) throw new Error("pc-offline");
+      if (r.status === 429) throw new Error("busy");                 // kurz zu viele Anfragen: kein „getrennt“, einfach später erneut
       if (!r.ok) throw new Error(r.status);
       const opened = await open(key, await r.text());
       if (!opened) throw new Error("401");                      // Antwort nicht lesbar: Handy-Schlüssel passt nicht mehr
@@ -244,8 +245,34 @@
     if (!secret || !/^[A-Za-z0-9_-]{40,128}$/.test(secret) || (!host && !relayOk) || (params.get("host") && !host)) return false;
     localStorage.setItem("soncore.token", secret);
     if (host) localStorage.setItem("soncore.host", host); else localStorage.removeItem("soncore.host");
-    if (relayOk) { localStorage.setItem("sonworks.relay", relay); localStorage.setItem("sonworks.acct", acct); }
+    if (relayOk) {
+      localStorage.setItem("sonworks.relay", relay); localStorage.setItem("sonworks.acct", acct);
+      const pcs = loadPcs(); pcs[relay] = {token: secret, host: host || null}; savePcs(pcs);   // gekoppelte PCs merken
+    }
     else { localStorage.removeItem("sonworks.relay"); }
+    return true;
+  }
+  // Gekoppelte PCs (je PC ein eigener Handy-Schlüssel aus dessen QR-Code): {pcId: {token, host}}
+  function loadPcs() { try { return JSON.parse(localStorage.getItem("sonworks.pcs") || "{}"); } catch { return {}; } }
+  function savePcs(p) { localStorage.setItem("sonworks.pcs", JSON.stringify(p)); }
+  // Ältere Installationen: aktuellen PC einmalig in die Liste übernehmen.
+  if (localStorage.getItem("sonworks.relay") && localStorage.getItem("soncore.token") && !loadPcs()[localStorage.getItem("sonworks.relay")]) {
+    const p = loadPcs(); p[localStorage.getItem("sonworks.relay")] = {token: localStorage.getItem("soncore.token"), host: localStorage.getItem("soncore.host")}; savePcs(p);
+  }
+  /** PCs des Kontos vom Server (Name, online) plus „gekoppelt“ (QR schon gescannt) und „aktiv“. */
+  async function listPcs() {
+    const acc = loadAccount(); if (!acc) return [];
+    const acct = localStorage.getItem("sonworks.acct") || DEFAULT_ACCT;
+    const r = await fetch(acct + "/api/relay/pcs", {headers: {Authorization: "Bearer " + acc.token}});
+    if (!r.ok) throw new Error(r.status);
+    const paired = loadPcs(), active = localStorage.getItem("sonworks.relay");
+    return (await r.json()).map(p => ({id: p.deviceId, name: p.deviceName, online: p.online, paired: !!paired[p.deviceId], active: p.deviceId === active}));
+  }
+  /** Zu einem gekoppelten PC wechseln (danach neu laden). */
+  function selectPc(id) {
+    const p = loadPcs()[id]; if (!p) return false;
+    localStorage.setItem("sonworks.relay", id); localStorage.setItem("soncore.token", p.token);
+    if (p.host) localStorage.setItem("soncore.host", p.host); else localStorage.removeItem("soncore.host");
     return true;
   }
   const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
@@ -275,6 +302,6 @@
     client = createRelay(relayAcct, acc.token, relayPc, token, direct);
   } else client = host ? createHttp(host, token) : createMock();
 
-  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, account, connected: !!(host || relayPc), client,
+  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, account, listPcs, selectPc, connected: !!(host || relayPc), client,
     _test: {relayKey, seal, open}};
 })();
