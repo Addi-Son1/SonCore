@@ -124,7 +124,7 @@
     <details class="glass" open>
       <summary>Mischung</summary>
       <div class="seg" id="mix">
-        <button data-v="clouds">Wolken</button><button data-v="linear">Verlauf</button><button data-v="solid">Einfarbig</button>
+        <button data-v="clouds">Wolken</button><button data-v="linear" data-en="Gradient">Verlauf</button><button data-v="solid">Einfarbig</button>
       </div>
     </details>
     <details class="glass" open>
@@ -133,6 +133,12 @@
         <button data-v="clear">Transparent</button><button data-v="milk">Milchig</button><button data-v="matt">Matt</button>
       </div>
       <p class="muted small" id="design-sync">Gilt für Handy und PC.</p>
+    </details>
+    <details class="glass" open>
+      <summary>Sprache</summary>
+      <div class="seg" id="lang">
+        <button data-v="de" data-no-i18n>Deutsch</button><button data-v="en" data-no-i18n>English</button>
+      </div>
     </details>
     <details class="glass" id="connection-settings">
       <summary>Verbindung zum PC <span id="conn-mini" class="state state--idle">Demo</span></summary>
@@ -219,6 +225,7 @@
     </div>
   </div>
 </div>
+<script src="i18n.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
 </body>

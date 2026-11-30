@@ -8,7 +8,8 @@
   const pad = n => String(n).padStart(2, "0");
   const dayKey = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
   const stamp = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}. · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  $("today").textContent = new Date().toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long"});
+  const showToday = () => { $("today").textContent = new Date().toLocaleDateString(window.SonI18n.locale(), {weekday: "long", day: "numeric", month: "long"}); };
+  showToday();
 
   // ---------- Splash ----------
   (function splash() {
@@ -380,10 +381,13 @@
     {name: "Mono", c1: "#8a94a3", c2: "#dfe6ef", mix: "solid", glass: "matt"}
   ];
   const HEX = /^#[0-9a-fA-F]{6}$/;
-  let design = {c1: "#7f5cff", c2: "#00d5ff", mix: "clouds", glass: "clear"};
-  function valid(d) { return d && HEX.test(d.c1) && HEX.test(d.c2) && ["clouds", "linear", "solid"].includes(d.mix) && ["clear", "milk", "matt"].includes(d.glass); }
+  let design = {c1: "#7f5cff", c2: "#00d5ff", mix: "clouds", glass: "clear", lang: window.SonI18n.lang};
+  function valid(d) { return d && HEX.test(d.c1) && HEX.test(d.c2) && ["clouds", "linear", "solid"].includes(d.mix) && ["clear", "milk", "matt"].includes(d.glass) && (d.lang === undefined || ["de", "en"].includes(d.lang)); }
   function applyDesign(d) {
     design = d;
+    // Sprache gilt gemeinsam mit dem PC (design.json); ältere PCs liefern keine, dann die lokale behalten
+    if (d.lang) { if (window.SonI18n.set(d.lang)) showToday(); } else design = {...d, lang: window.SonI18n.lang};
+    document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.v === window.SonI18n.lang));
     const root = document.documentElement.style;
     root.setProperty("--c1", d.c1); root.setProperty("--c2", d.c2);
     document.body.className = document.body.className.replace(/\b(mix|glass)-\w+/g, "").trim() + ` mix-${d.mix} glass-${d.glass}`;
@@ -427,6 +431,7 @@
   $("c2").oninput = e => changeDesign({c2: e.target.value});
   document.querySelectorAll("#mix button").forEach(b => b.onclick = () => changeDesign({mix: b.dataset.v}));
   document.querySelectorAll("#glass button").forEach(b => b.onclick = () => changeDesign({glass: b.dataset.v}));
+  document.querySelectorAll("#lang button").forEach(b => b.onclick = () => changeDesign({lang: b.dataset.v}));
   try { const saved = JSON.parse(localStorage.getItem("soncore.design") || "null"); if (valid(saved)) design = saved; } catch {}
   applyDesign(design);
   async function syncDesign() {

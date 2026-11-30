@@ -1,5 +1,5 @@
-const CACHE = "sonworks-v19-quick-approve";
-const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "manifest.webmanifest", "sonworks-logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "qr-scanner.min.js", "qr-scanner-worker.min.js"];
+const CACHE = "sonworks-v20-language";
+const FILES = ["./", "index.html", "style.css", "app.js", "api.js", "i18n.js", "manifest.webmanifest", "sonworks-logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "qr-scanner.min.js", "qr-scanner-worker.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
