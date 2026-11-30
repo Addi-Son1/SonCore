@@ -174,7 +174,7 @@
 
   let offStreak = 0;
   function setConn(kind) {
-    const label = {demo: "Demo", on: "verbunden", off: "getrennt", auth: "Schlüssel ungültig"}[kind];
+    const label = {demo: "Demo", on: client.relay ? "verbunden · Server" : "verbunden", off: "getrennt", auth: "Schlüssel ungültig", pcoff: "PC offline"}[kind];
     $("conn").className = "conn conn--" + kind; $("conn").textContent = label;
     $("conn-mini").textContent = label; $("conn-mini").className = "state state--" + (kind === "on" ? "ok" : kind === "demo" ? "idle" : "bad");
     // Hält "getrennt" trotz echter Erreichbarkeit über Safari manchmal an (iOS merkt sich
@@ -189,7 +189,11 @@
 
   async function poll() {
     try { const s = await client.status(); lastRaw = s; render(s); setConn(client.mock ? "demo" : "on"); }
-    catch (e) { setConn(String(e.message) === "401" ? "auth" : "off"); }
+    catch (e) {
+      const m = String(e.message);
+      if (m === "account") { showAccountGate("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden."); return; }
+      setConn(m === "401" ? "auth" : m === "pc-offline" ? "pcoff" : "off");
+    }
   }
 
   // ---------- Mehr-Menü: Rundknopf öffnet einen Fächer kleinerer Blasen darüber ----------
@@ -460,7 +464,37 @@
     } catch { setPushUi(false); }
   }
 
+  // ---------- SonWorks-Konto: ohne Anmeldung keine Nutzung (wie am PC) ----------
+  function showAccountGate(note) {
+    let register = false;
+    const gate = $("account-gate"); gate.hidden = false;
+    const render = () => {
+      $("gate-title").textContent = register ? "Konto erstellen" : "Bei SonWorks anmelden";
+      $("gate-text").textContent = note || (register ? "Für SonWorks brauchst du ein kostenloses Konto. Deine Projekte bleiben auf deinem PC." : "Melde dich mit deinem SonWorks-Konto an – dasselbe wie am PC.");
+      $("gate-name").hidden = !register; $("gate-repeat").hidden = !register;
+      $("gate-submit").textContent = register ? "Konto erstellen" : "Anmelden";
+      $("gate-toggle").textContent = register ? "Ich habe schon ein Konto – anmelden" : "Noch kein Konto? Jetzt erstellen";
+      $("gate-error").textContent = "";
+    };
+    $("gate-toggle").onclick = () => { register = !register; note = null; render(); };
+    $("gate-form").onsubmit = async e => {
+      e.preventDefault();
+      const email = $("gate-email").value.trim(), pw = $("gate-password").value;
+      if (!email || !pw) { $("gate-error").textContent = "Bitte E-Mail und Passwort eingeben."; return; }
+      if (register && pw !== $("gate-repeat").value) { $("gate-error").textContent = "Die Passwörter stimmen nicht überein."; return; }
+      $("gate-submit").disabled = true; $("gate-error").textContent = register ? "Konto wird erstellt …" : "Anmeldung läuft …";
+      const r = register ? await window.SonCoreApi.account.register(email, $("gate-name").value.trim(), pw) : await window.SonCoreApi.account.login(email, pw);
+      $("gate-submit").disabled = false;
+      if (r.ok) location.reload(); else $("gate-error").textContent = r.error;
+    };
+    render();
+  }
+
   (async () => {
+    const acc = window.SonCoreApi.account.current;
+    if (!acc) { showAccountGate(); return; }
+    $("account-name").textContent = acc.name + " · " + acc.email;
+    $("btn-logout").onclick = () => { if (confirm("Vom SonWorks-Konto abmelden?")) { window.SonCoreApi.account.logout(); location.reload(); } };
     $("connection-settings").open = client.mock;
     $("btn-disconnect").hidden = !window.SonCoreApi.connected;
     $("connection-form").onsubmit = e => {
@@ -480,7 +514,7 @@
       }
     } catch { say("⚠ Dateisätze nicht ladbar.", "sys", "warn"); }
     client.subscribe(() => poll());
-    setInterval(poll, 1500); poll();
+    setInterval(poll, client.relay ? 2000 : 1500); poll();   // über den Server etwas seltener, um ihn zu schonen
     syncDesign(); setInterval(syncDesign, 10000);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => initPush()).catch(() => setPushUi(false));
     else setPushUi(false);

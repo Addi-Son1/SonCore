@@ -154,42 +154,127 @@
     return out;
   }
 
-  // host/token kommen bevorzugt aus dem URL-Fragment (#host=...&token=...), das nie an
-  // einen Server geschickt und separat von der Browser-Historie der Adresszeile
-  // behandelt wird; ?host=/?token= bleibt als Fallback (ältere Links), wird aber sofort
-  // aus der sichtbaren Adresse entfernt. Danach lebt beides nur noch in localStorage.
+  // ---------- Vermittlung über den SonWorks-Konto-Server (ohne Tailscale), Ende-zu-Ende verschlüsselt ----------
+  // Gleiche Rechnung wie am PC (RelayCrypto.cs): HKDF-SHA256(Handy-Token, salt "sonworks-relay-v1", info PC-ID) -> AES-256-GCM.
+  const DEFAULT_ACCT = "https://static.121.73.119.168.clients.your-server.de";
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function relayKey(phoneToken, pcId) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(phoneToken), "HKDF", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name: "HKDF", hash: "SHA-256", salt: enc.encode("sonworks-relay-v1"), info: enc.encode(pcId)},
+      base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  }
+  async function seal(key, plainBytes, iv) {
+    iv = iv || crypto.getRandomValues(new Uint8Array(12));
+    const c = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, plainBytes);
+    return JSON.stringify({n: b64(iv), c: b64(c)});
+  }
+  async function open(key, envelope) {
+    try { const e = JSON.parse(envelope); return new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(e.n)}, key, unb64(e.c))); }
+    catch { return null; }
+  }
+
+  function createRelay(acct, accountToken, pcId, phoneToken, fallback) {
+    const keyPromise = relayKey(phoneToken, pcId);
+    async function call(method, path, body) {
+      const key = await keyPromise;
+      const plain = {method, path, body: body === undefined ? null : b64(enc.encode(JSON.stringify(body))), t: Math.floor(Date.now() / 1000)};
+      let r;
+      try { r = await fetch(acct + "/api/relay/" + encodeURIComponent(pcId), {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + accountToken}, body: await seal(key, enc.encode(JSON.stringify(plain)))}); }
+      catch { throw new Error("offline"); }
+      if (r.status === 401) { localStorage.removeItem("sonworks.account"); throw new Error("account"); }   // Konto-Anmeldung abgelaufen
+      if (r.status === 404) throw new Error("pc-offline");
+      if (!r.ok) throw new Error(r.status);
+      const opened = await open(key, await r.text());
+      if (!opened) throw new Error("401");                      // Antwort nicht lesbar: Handy-Schlüssel passt nicht mehr
+      const reply = JSON.parse(dec.decode(opened));
+      if (reply.status === 401) throw new Error("401");
+      if (reply.status < 200 || reply.status >= 300) throw new Error(reply.status);
+      return reply.body ? JSON.parse(dec.decode(unb64(reply.body))) : null;
+    }
+    // Server nicht erreichbar und Tailscale-Adresse bekannt: Direktweg versuchen.
+    const j = async (method, path, body) => {
+      try { return await call(method, path, body); }
+      catch (e) { if (fallback && e.message === "offline") return fallback.raw(method, path, body); throw e; }
+    };
+    return {
+      mock: false, relay: true,
+      fileSets: () => j("GET", "/api/filesets"),
+      status: () => j("GET", "/api/status"),
+      command: c => j("POST", "/api/command", c),
+      design: () => j("GET", "/api/design"),
+      saveDesign: d => j("POST", "/api/design", d),
+      pushKey: () => j("GET", "/api/push/key"),
+      pushSubscribe: sub => j("POST", "/api/push/subscribe", sub),
+      pushUnsubscribe: () => j("POST", "/api/push/unsubscribe", {}),
+      pushTest: () => j("POST", "/api/push/test", {}),
+      subscribe() {}
+    };
+  }
+
+  // ---------- SonWorks-Konto am Handy (Pflicht, wie am PC) ----------
+  function loadAccount() { try { return JSON.parse(localStorage.getItem("sonworks.account") || "null"); } catch { return null; } }
+  async function accountAuth(path, body) {
+    const acct = localStorage.getItem("sonworks.acct") || DEFAULT_ACCT;
+    let r;
+    try { r = await fetch(acct + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); }
+    catch { return {ok: false, error: "Der SonWorks-Konto-Server ist gerade nicht erreichbar. Bitte Internet prüfen."}; }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return {ok: false, error: data.error || ("Fehler " + r.status)};
+    localStorage.setItem("sonworks.account", JSON.stringify({token: data.token, name: data.name, email: data.email}));
+    return {ok: true};
+  }
+  const account = {
+    get current() { return loadAccount(); },
+    login: (email, password) => accountAuth("/api/login", {email, password}),
+    register: (email, name, password) => accountAuth("/api/register", {email, name, password}),
+    logout() { localStorage.removeItem("sonworks.account"); }
+  };
+
+  // ---------- Verbindungsdaten aus dem QR-Link (#host=…&token=…&relay=…&acct=…) ----------
+  // Das Fragment geht nie an einen Server; danach lebt alles nur in localStorage dieses Geräts.
+  const validHost = h => { try { const u = new URL(h); return u.protocol === "https:" && u.hostname.endsWith(".ts.net") && !u.username && !u.password && u.pathname === "/" && !u.search && !u.hash ? u.origin : null; } catch { return null; } };
+  const validAcct = a => { try { const u = new URL(a); return (u.protocol === "https:" || (u.protocol === "http:" && u.hostname === "127.0.0.1")) && !u.username && !u.password && !u.search && !u.hash ? u.origin : null; } catch { return null; } };
+  function store(params) {
+    const secret = params.get("token");
+    const host = params.get("host") ? validHost(params.get("host")) : null;
+    const relay = params.get("relay"), acct = params.get("acct") ? validAcct(params.get("acct")) : null;
+    const relayOk = relay && /^[A-Za-z0-9_-]{1,64}$/.test(relay) && acct;
+    if (!secret || !/^[A-Za-z0-9_-]{40,128}$/.test(secret) || (!host && !relayOk) || (params.get("host") && !host)) return false;
+    localStorage.setItem("soncore.token", secret);
+    if (host) localStorage.setItem("soncore.host", host); else localStorage.removeItem("soncore.host");
+    if (relayOk) { localStorage.setItem("sonworks.relay", relay); localStorage.setItem("sonworks.acct", acct); }
+    else { localStorage.removeItem("sonworks.relay"); }
+    return true;
+  }
   const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
   const queryParams = new URLSearchParams(location.search);
-  const incomingHost = hashParams.get("host") || queryParams.get("host");
-  const incomingToken = hashParams.get("token") || queryParams.get("token");
-  if (incomingHost) {
-    localStorage.setItem("soncore.host", incomingHost);
-    if (incomingToken) localStorage.setItem("soncore.token", incomingToken);
-    history.replaceState(null, "", location.pathname);
-  }
-  const host = localStorage.getItem("soncore.host")?.replace(/\/+$/, "");
-  const token = localStorage.getItem("soncore.token");
+  if (hashParams.get("token")) { store(hashParams); history.replaceState(null, "", location.pathname); }
+  else if (queryParams.get("token")) { store(queryParams); history.replaceState(null, "", location.pathname); }
+
   function configure(link) {
-    let url, target;
-    try {
-      url = new URL(link.trim());
-      const params = new URLSearchParams(url.hash.slice(1));
-      target = new URL(params.get("host"));
-      const secret = params.get("token");
-      if (url.origin !== location.origin || url.pathname !== location.pathname || target.protocol !== "https:" ||
-          !target.hostname.endsWith(".ts.net") || target.username || target.password || target.search || target.hash ||
-          target.pathname !== "/" || !secret || !/^[A-Za-z0-9_-]{40,128}$/.test(secret)) throw new Error();
-      // Write the token first; the app must not choose HTTP mode before both exist.
-      localStorage.setItem("soncore.token", secret);
-      localStorage.setItem("soncore.host", target.origin);
-    } catch {
-      throw new Error("Der Link ist ungültig oder konnte nicht gespeichert werden. Bitte den vollständigen persönlichen SonCore-Link einfügen.");
-    }
+    let ok = false;
+    try { const url = new URL(link.trim()); ok = url.origin === location.origin && url.pathname === location.pathname && store(new URLSearchParams(url.hash.slice(1))); } catch { ok = false; }
+    if (!ok) throw new Error("Der Link ist ungültig oder konnte nicht gespeichert werden. Bitte den QR-Code am PC erneut scannen.");
   }
   function forget() {
-    localStorage.removeItem("soncore.host");
-    localStorage.removeItem("soncore.token");
+    for (const k of ["soncore.host", "soncore.token", "sonworks.relay"]) localStorage.removeItem(k);
   }
-  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, connected: !!host, client: host ? createHttp(host, token) : createMock()};
-})();
 
+  const host = localStorage.getItem("soncore.host")?.replace(/\/+$/, "");
+  const token = localStorage.getItem("soncore.token");
+  const relayPc = localStorage.getItem("sonworks.relay");
+  const relayAcct = localStorage.getItem("sonworks.acct") || DEFAULT_ACCT;
+  const acc = loadAccount();
+  let client;
+  if (relayPc && token && acc) {
+    const direct = host ? createHttp(host, token) : null;
+    if (direct) direct.raw = (method, path, body) => fetch(host + path, {method, headers: {"Content-Type": "application/json", Authorization: "Bearer " + token}, body: body === undefined ? undefined : JSON.stringify(body)})
+      .then(r => { if (r.status === 401) throw new Error("401"); if (!r.ok) throw new Error(r.status); return r.json(); });
+    client = createRelay(relayAcct, acc.token, relayPc, token, direct);
+  } else client = host ? createHttp(host, token) : createMock();
+
+  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, account, connected: !!(host || relayPc), client,
+    _test: {relayKey, seal, open}};
+})();
