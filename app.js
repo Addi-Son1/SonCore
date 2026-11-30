@@ -449,6 +449,30 @@
     try { const r = await client.pushTest(); $("push-feedback").textContent = r.ok ? "Testhinweis gesendet." : "⚠ " + (r.error || "Fehlgeschlagen."); }
     catch { $("push-feedback").textContent = "⚠ PC nicht erreichbar."; }
   };
+  // ---------- Frage nach Mitteilungen wie bei anderen Apps ----------
+  // iOS erlaubt die Systemfrage nur nach einem Tippen: deshalb erst unsere Blase, „Erlauben“ löst dann die echte Frage aus.
+  // „Später“ fragt nach 7 Tagen wieder; hat iOS „Nicht erlauben“ gespeichert, fragen wir nie wieder.
+  const PUSH_LATER = "sonworks.pushPromptUntil";
+  function offerPush() {
+    let until = 0; try { until = Number(localStorage.getItem(PUSH_LATER) || 0); } catch {}
+    if (Date.now() < until) return;
+    const show = () => {
+      if (!$("tour").hidden || !$("account-gate").hidden || $("conn").className.indexOf("conn--on") < 0) { setTimeout(show, 2000); return; }
+      $("push-prompt").hidden = false;
+    };
+    setTimeout(show, 2500);
+  }
+  $("push-prompt-yes").onclick = async () => {
+    $("push-prompt").hidden = true;
+    await enablePush(false);
+    if (Notification.permission === "granted") say("🔔 Hinweise sind an. Du bekommst Bescheid, wenn SonWorks dich braucht.", "sys");
+    else say("Ohne Erlaubnis gibt es keine Hinweise. Einschalten geht später unter Einstellungen → Hinweise.", "sys");
+  };
+  $("push-prompt-later").onclick = () => {
+    $("push-prompt").hidden = true;
+    try { localStorage.setItem(PUSH_LATER, String(Date.now() + 7 * 24 * 3600 * 1000)); } catch {}
+  };
+
   async function initPush() {
     if (client.mock || !supportsPush()) { setPushUi(false); return; }
     try {
@@ -460,7 +484,7 @@
       // (das war die alte, gelöschte Installation; ein Test ginge dann ins Leere).
       if (localSub) { setPushUi(true); return; }
       if (Notification.permission === "granted") await enablePush(true); // Berechtigung schon da (z.B. nach Host-Neustart/410) – still neu anmelden
-      else setPushUi(false);
+      else { setPushUi(false); if (Notification.permission === "default") offerPush(); }
     } catch { setPushUi(false); }
   }
 
