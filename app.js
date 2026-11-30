@@ -192,6 +192,7 @@
     catch (e) {
       const m = String(e.message);
       if (m === "account") { showAccountGate("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden."); return; }
+      if (m === "busy") return;   // Server bremst kurz: Anzeige so lassen, nächste Abfrage kommt gleich
       setConn(m === "401" ? "auth" : m === "pc-offline" ? "pcoff" : "off");
     }
   }
@@ -533,6 +534,27 @@
     if (!acc) { showAccountGate(); return; }
     $("account-name").textContent = acc.name + " · " + acc.email;
     $("btn-logout").onclick = () => { if (confirm("Vom SonWorks-Konto abmelden?")) { window.SonCoreApi.account.logout(); location.reload(); } };
+    // „Meine PCs“: alle PCs des Kontos; gekoppelte (QR schon gescannt) kann man direkt wechseln.
+    async function renderPcs() {
+      let pcs;
+      try { pcs = await window.SonCoreApi.listPcs(); } catch { return; }
+      $("my-pcs").hidden = pcs.length === 0;
+      $("pc-list").replaceChildren(...pcs.map(p => {
+        const li = document.createElement("li"); li.className = "pc-row" + (p.active ? " pc-row--active" : "");
+        const dot = document.createElement("span"); dot.className = "pc-dot" + (p.online ? " pc-dot--on" : "");
+        const name = document.createElement("span"); name.className = "pc-name"; name.textContent = p.name + (p.online ? "" : " · offline");
+        li.append(dot, name);
+        if (p.active) { const b = document.createElement("span"); b.className = "state state--ok"; b.textContent = "aktiv"; li.append(b); }
+        else if (p.paired) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "pc-switch"; b.textContent = "Wechseln";
+          b.onclick = () => { if (window.SonCoreApi.selectPc(p.id)) location.reload(); };
+          li.append(b);
+        } else { const h = document.createElement("span"); h.className = "muted small"; h.textContent = "QR-Code an diesem PC scannen"; li.append(h); }
+        return li;
+      }));
+    }
+    $("connection-settings").addEventListener("toggle", () => { if ($("connection-settings").open) renderPcs(); });
+    renderPcs();
     $("connection-settings").open = client.mock;
     $("btn-disconnect").hidden = !window.SonCoreApi.connected;
     $("connection-form").onsubmit = e => {
