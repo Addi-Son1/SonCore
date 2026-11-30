@@ -55,7 +55,15 @@
       el.append(b);
     }
   }
-  function renderChat() { bubbles($("chat-recent"), chat.slice(-4)); bubbles($("chat-all"), chat); }
+  function renderChat() {
+    bubbles($("chat-recent"), chat.slice(-4));
+    const q = $("history-search").value.trim().toLowerCase();
+    const filtered = q ? chat.filter(m => m.text.toLowerCase().includes(q)) : chat;
+    bubbles($("chat-all"), filtered);
+    if (q && !filtered.length) { $("chat-all").textContent = ""; $("chat-all").classList.add("empty-search"); }
+    else $("chat-all").classList.remove("empty-search");
+  }
+  $("history-search").oninput = renderChat;
   $("btn-clear-history").onclick = () => { if (confirm("Verlauf auf diesem Handy leeren? (Am PC bleibt alles erhalten.)")) { chat = []; localStorage.removeItem("soncore.chat"); renderChat(); } };
 
   // ---------- Zeitstrahl je Auftrag ----------
@@ -84,15 +92,59 @@
     });
   }
 
-  function renderDiff(diff) {
-    const el = $("diff");
-    if (!diff) { el.classList.remove("show"); el.textContent = ""; return; }
-    el.textContent = "";
-    for (const l of diff.split("\n")) {
-      const span = document.createElement("span");
-      span.className = l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
-      span.textContent = l + "\n"; el.append(span);
+  // ---------- Diff: mehrere Dateien einzeln durchblättern + leichte Syntax-Hervorhebung ----------
+  // Trennt an jeder "--- "-Zeile (Beginn eines neuen Dateiblocks im Unified-Diff-Format).
+  function parseDiffFiles(diff) {
+    const files = []; let cur = null;
+    for (const line of diff.split("\n")) {
+      if (line.startsWith("--- ")) { cur = {name: null, text: [line]}; files.push(cur); continue; }
+      if (!cur) { cur = {name: null, text: []}; files.push(cur); }
+      cur.text.push(line);
+      if (line.startsWith("+++ ") && !cur.name) cur.name = line.replace(/^\+\+\+ (a\/|b\/)?/, "").trim() || null;
     }
+    files.forEach((f, i) => { f.text = f.text.join("\n"); if (!f.name) f.name = "Datei " + (i + 1); });
+    return files;
+  }
+  const escapeHtml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // Grobe, sprachunabhängige Heuristik (kein echter Parser) – reicht für eine Anzeige.
+  const TOKEN_RE = /(\/\/[^\n]*|#[^\n]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d+(?:\.\d+)?\b)|(\b(?:function|const|let|var|return|if|else|for|while|class|new|import|from|export|async|await|try|catch|def|elif|public|private|static|void|int|string|bool|using|namespace|null|undefined|None|True|False|true|false|this|self)\b)/g;
+  function highlightCode(escaped) {
+    return escaped.replace(TOKEN_RE, (m, strOrCom, num, kw) => {
+      if (strOrCom) return `<span class="tok-${strOrCom[0] === "/" || strOrCom[0] === "#" ? "com" : "str"}">${strOrCom}</span>`;
+      if (num) return `<span class="tok-num">${num}</span>`;
+      if (kw) return `<span class="tok-kw">${kw}</span>`;
+      return m;
+    });
+  }
+  let diffFiles = [];
+  function renderDiffFile(i) {
+    const f = diffFiles[i]; if (!f) return;
+    const el = $("diff"); el.innerHTML = "";
+    for (const l of f.text.split("\n")) {
+      const span = document.createElement("span");
+      const isAdd = l.startsWith("+") && !l.startsWith("+++"), isDel = l.startsWith("-") && !l.startsWith("---");
+      const isMeta = l.startsWith("---") || l.startsWith("+++") || l.startsWith("@@") || l.startsWith("diff ");
+      span.className = isAdd ? "add" : isDel ? "del" : isMeta ? "meta" : "";
+      const escaped = escapeHtml(l);
+      span.innerHTML = (isAdd || isDel || isMeta ? escaped : highlightCode(escaped)) + "\n";
+      el.append(span);
+    }
+  }
+  function renderDiff(diff) {
+    const el = $("diff"), tabsEl = $("diff-files");
+    if (!diff) { el.classList.remove("show"); el.textContent = ""; tabsEl.hidden = true; tabsEl.innerHTML = ""; diffFiles = []; return; }
+    diffFiles = parseDiffFiles(diff);
+    tabsEl.innerHTML = "";
+    if (diffFiles.length > 1) {
+      tabsEl.hidden = false;
+      diffFiles.forEach((f, i) => {
+        const b = document.createElement("button");
+        b.textContent = f.name; b.className = i === 0 ? "on" : "";
+        b.onclick = () => { renderDiffFile(i); tabsEl.querySelectorAll("button").forEach((x, j) => x.classList.toggle("on", j === i)); };
+        tabsEl.append(b);
+      });
+    } else tabsEl.hidden = true;
+    renderDiffFile(0);
     el.classList.add("show");
   }
 
@@ -188,7 +240,7 @@
   }
 
   async function poll() {
-    try { const s = await client.status(); lastRaw = s; render(s); setConn(client.mock ? "demo" : "on"); }
+    try { const s = await client.status(); lastRaw = s; render(s); setConn(client.mock ? "demo" : "on"); trySendPending(); }
     catch (e) {
       const m = String(e.message);
       if (m === "account") { showAccountGate("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden."); return; }
@@ -221,20 +273,52 @@
     if (lastRaw) render(lastRaw);
   };
 
-  async function send(action, text, resolution) {
-    if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;
-    if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return false;
-    if (action === "resolve" && !confirm(resolution.label + "?")) return false;
+  let lastSendOffline = false;
+  async function send(action, text, resolution, opts = {}) {
+    if (!opts.silent) {
+      if (action === "stop" && !confirm("Auftrag wirklich stoppen?")) return false;
+      if (action === "approve" && !confirm("Ergebnis freigeben und ins Projekt übernehmen?")) return false;
+      if (action === "resolve" && !confirm(resolution.label + "?")) return false;
+    }
     const payload = {action, jobId: cur.jobId, revision: cur.revision, fileSet: $("fileset").value};
     if (action === "start" || action === "correct" || action === "answer") payload.instruction = text;
     if (action === "resolve") payload.option = resolution.id;
     if (action === "approve") payload.approvalId = cur.approvalId;
+    lastSendOffline = false;
     try {
       const r = await client.command(payload);
       if (!r.ok) { say("⚠ " + r.error, "sys", "warn"); return false; }
-    } catch (e) { say(String(e.message) === "401" ? "⚠ Schlüssel ungültig – bitte neu verbinden." : "⚠ PC nicht erreichbar (Tailscale an?).", "sys", "warn"); return false; }
+    } catch (e) {
+      const m = String(e.message);
+      lastSendOffline = m !== "401" && m !== "account";
+      if (!opts.silent) say(m === "401" ? "⚠ Schlüssel ungültig – bitte neu verbinden." : lastSendOffline ? "⚠ PC nicht erreichbar – wird gespeichert und automatisch nachgesendet, sobald wieder verbunden." : "⚠ Anmeldung abgelaufen.", "sys", "warn");
+      return false;
+    }
     poll(); return true;
   }
+
+  // ---------- Nachrichten zwischenspeichern, wenn der PC gerade nicht erreichbar ist ----------
+  // Nur start/correct/answer (Composer-Eingaben) – Freigeben/Stoppen/Pause sollen nie "nachgeholt"
+  // werden, falls sich der Zustand inzwischen geändert hat.
+  function loadPending() { try { return JSON.parse(localStorage.getItem("soncore.pending") || "null"); } catch { return null; } }
+  let pending = loadPending();
+  function setPending(p) {
+    pending = p;
+    if (p) localStorage.setItem("soncore.pending", JSON.stringify(p)); else localStorage.removeItem("soncore.pending");
+    $("pending-note").hidden = !p;
+    if (p) $("pending-note").textContent = "⏳ „" + p.text + "“ wartet auf Verbindung und wird automatisch gesendet.";
+  }
+  async function trySendPending() {
+    if (!pending || sendingPending) return;
+    sendingPending = true;
+    const {action, text} = pending;
+    const ok = await send(action, text, null, {silent: true});
+    if (ok) { setPending(null); say("✓ Nachgeholt: „" + text + "“", "sys"); }
+    else if (!lastSendOffline) { setPending(null); } // vom Server abgelehnt (z.B. Zustand passt nicht mehr) – nicht endlos wiederholen
+    sendingPending = false;
+  }
+  let sendingPending = false;
+  setPending(pending); // Hinweis beim Start wiederherstellen, falls noch was offen war
 
   // ---------- Freigeben direkt aus der Push-Benachrichtigung ----------
   // Der "Freigeben"-Knopf auf der System-Benachrichtigung selbst ist schon die
@@ -273,8 +357,12 @@
     const text = $("message").value.trim();
     if (!text) { $("message").focus(); return; }
     say(text, "me");
-    if (await send(mode === "answer" ? "answer" : mode === "correct" ? "correct" : "start", text)) { $("message").value = ""; $("message").style.height = ""; }
+    const action = mode === "answer" ? "answer" : mode === "correct" ? "correct" : "start";
+    const ok = await send(action, text);
+    if (ok || lastSendOffline) { $("message").value = ""; $("message").style.height = ""; }
+    if (!ok && lastSendOffline) setPending({action, text, t: Date.now()});
   };
+  $("pending-note").onclick = () => { if (pending && confirm("Wartende Nachricht „" + pending.text + "“ verwerfen?")) setPending(null); };
 
   // ---------- Design: zwei Farben, Mischung, Glas (gilt für Handy und PC) ----------
   const PRESETS = [["#7f5cff", "#00d5ff"], ["#ff4f8b", "#ffb547"], ["#2bd99f", "#3b82ff"], ["#8a94a3", "#dfe6ef"], ["#ff5d3b", "#7f5cff"], ["#00d5ff", "#7dffb2"]];
@@ -427,6 +515,19 @@
   }
 
   // ---------- Verbindung ----------
+  // ---------- Token-Erinnerung ----------
+  // Rein informativ: schlägt nach einer Weile vor, den Zugriffs-Schlüssel aus
+  // Sicherheitsgründen mal neu zu scannen. Rotiert nichts selbst – das kann nur der PC.
+  function initTokenAgeNote() {
+    if (client.mock) return;
+    const days = window.SonCoreApi.tokenAgeDays?.();
+    const note = $("token-age-note");
+    if (days != null && days >= 30) {
+      note.hidden = false;
+      note.textContent = `Dieser Schlüssel ist seit ${days} Tagen aktiv. Aus Sicherheitsgründen hilft es, ihn gelegentlich neu zu scannen (am PC: Einstellungen → Verbindung einrichten → neuer Schlüssel).`;
+    } else note.hidden = true;
+  }
+
   function initQrScan() {
     let scanner = null;
     const feedback = $("scanner-feedback");
@@ -594,7 +695,7 @@
       if (!confirm("Gespeicherte PC-Verbindung hier löschen? Die App läuft danach im Demo-Modus, bis du neu verbindest.")) return;
       window.SonCoreApi.forget(); location.reload();
     };
-    initQrScan(); setMode("start"); renderChat(); initTour();
+    initQrScan(); setMode("start"); renderChat(); initTour(); initTokenAgeNote();
     try {
       for (const n of await client.fileSets()) {
         $("fileset").add(new Option(n, n));

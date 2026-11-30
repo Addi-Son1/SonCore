@@ -57,6 +57,7 @@
       <p id="question" class="question" hidden></p>
       <div id="resolutions" class="resolutions" hidden></div>
       <ol class="timeline" id="timeline"></ol>
+      <div id="diff-files" class="diff-files" hidden></div>
       <pre id="diff" class="diff"></pre>
     </details>
 
@@ -85,12 +86,14 @@
         <button type="submit" class="send" id="btn-send" aria-label="Senden"><svg class="i"><use href="#i-send"/></svg></button>
       </form>
       <p class="muted small" id="composer-mode">Neuer Auftrag: Ausführung → Prüfung → deine Freigabe.</p>
+      <p class="muted small pending-note" id="pending-note" hidden role="status"></p>
     </details>
   </section>
 
   <!-- ===== Verlauf ===== -->
   <section class="page" id="page-history" hidden>
     <h2 class="page-title">Verlauf</h2>
+    <input type="search" id="history-search" class="history-search" placeholder="Verlauf durchsuchen …" enterkeyhint="search">
     <div class="glass"><div class="chat" id="chat-all"></div></div>
     <button class="ghost" id="btn-clear-history">Verlauf auf diesem Handy leeren</button>
   </section>
@@ -134,6 +137,7 @@
     <details class="glass" id="connection-settings">
       <summary>Verbindung zum PC <span id="conn-mini" class="state state--idle">Demo</span></summary>
       <p class="muted">Am PC unter Einstellungen → Verbindung einrichten den QR-Code anzeigen und hier scannen. Die Verbindung läuft über dein SonWorks-Konto, Tailscale ist nicht nötig.</p>
+      <p class="muted small token-age" id="token-age-note" hidden></p>
       <button type="button" id="btn-scan" class="ghost"><svg class="i s"><use href="#i-cam"/></svg> Per QR-Code verbinden</button>
       <div id="scanner" hidden>
         <video id="scanner-video" muted playsinline></video>

@@ -250,7 +250,16 @@
       const pcs = loadPcs(); pcs[relay] = {token: secret, host: host || null}; savePcs(pcs);   // gekoppelte PCs merken
     }
     else { localStorage.removeItem("sonworks.relay"); }
+    // Wann dieser Schlüssel zuletzt neu gescannt/eingefügt wurde – für die Erinnerung, ihn
+    // gelegentlich zu erneuern. Pro PC getrennt, damit ein Wechsel zwischen PCs nicht
+    // fälschlich wie ein frischer Schlüssel für alle aussieht.
+    localStorage.setItem("soncore.tokenSetAt." + (relayOk ? relay : "direct"), String(Date.now()));
     return true;
+  }
+  function tokenAgeDays() {
+    const key = "soncore.tokenSetAt." + (localStorage.getItem("sonworks.relay") || "direct");
+    const t = +localStorage.getItem(key);
+    return t ? Math.floor((Date.now() - t) / 86400000) : null;
   }
   // Gekoppelte PCs (je PC ein eigener Handy-Schlüssel aus dessen QR-Code): {pcId: {token, host}}
   function loadPcs() { try { return JSON.parse(localStorage.getItem("sonworks.pcs") || "{}"); } catch { return {}; } }
@@ -302,6 +311,6 @@
     client = createRelay(relayAcct, acc.token, relayPc, token, direct);
   } else client = host ? createHttp(host, token) : createMock();
 
-  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, account, listPcs, selectPc, connected: !!(host || relayPc), client,
+  window.SonCoreApi = {STEPS, STATES, configure, forget, urlBase64ToUint8Array, account, listPcs, selectPc, tokenAgeDays, connected: !!(host || relayPc), client,
     _test: {relayKey, seal, open}};
 })();
