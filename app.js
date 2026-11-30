@@ -334,6 +334,18 @@
     const btn = document.querySelector('.tabs button[data-page="' + page + '"]');
     if (btn && !btn.classList.contains("on")) btn.click();
   }
+  // Spotlight: Rahmen genau über dem gemeinten Teil, Rest abgedunkelt. Folgt Scrollen und Größenänderung.
+  let spotTarget = null;
+  function placeSpot() {
+    const s = $("tour-spot");
+    if (!spotTarget) { Object.assign(s.style, {top: innerHeight / 2 + "px", left: innerWidth / 2 + "px", width: "0px", height: "0px"}); return; }
+    const r = spotTarget.getBoundingClientRect(), pad = 6;
+    Object.assign(s.style, {top: (r.top - pad) + "px", left: (r.left - pad) + "px", width: (r.width + 2 * pad) + "px", height: (r.height + 2 * pad) + "px"});
+  }
+  addEventListener("scroll", () => { if (!$("tour").hidden) placeSpot(); }, {passive: true, capture: true});
+  addEventListener("resize", () => { if (!$("tour").hidden) placeSpot(); });
+  function followSpot(ms) { const end = performance.now() + ms; const step = () => { placeSpot(); if (performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+
   function showTourStep(i) {
     if (tourPrevTarget) tourPrevTarget.classList.remove("tour-target");
     const step = TOUR[i];
@@ -342,6 +354,8 @@
     requestAnimationFrame(() => {
       const target = document.querySelector(step.target);
       tourPrevTarget = target || null;
+      spotTarget = target || null;
+      followSpot(700);   // während des sanften Scrollens mitwandern
       if (target) {
         target.classList.add("tour-target");
         target.scrollIntoView({behavior: "smooth", block: "center"});
@@ -360,11 +374,11 @@
   function endTour() {
     if (tourPrevTarget) tourPrevTarget.classList.remove("tour-target");
     tourPrevTarget = null;
-    $("tour").hidden = true; $("tour-dim").hidden = true;
+    $("tour").hidden = true; $("tour-dim").hidden = true; $("tour-spot").hidden = true; spotTarget = null;
     try { localStorage.setItem(TOUR_KEY, "1"); } catch {}
   }
   function startTour() {
-    tourIdx = 0; $("tour").hidden = false; $("tour-dim").hidden = false;
+    tourIdx = 0; $("tour").hidden = false; $("tour-dim").hidden = false; $("tour-spot").hidden = false;
     showTourStep(tourIdx);
   }
   $("tour-next").onclick = () => { tourIdx++; if (tourIdx >= TOUR.length) endTour(); else showTourStep(tourIdx); };

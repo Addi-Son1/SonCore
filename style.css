@@ -187,7 +187,13 @@ body.glass-matt .tabs{background:#1a1e2ef2}
 .tabs button.on{color:var(--c2);text-shadow:0 0 8px var(--c2)}
 
 /* Geführte Einführung */
-#tour-dim{position:fixed;inset:0;z-index:25;background:#05060ccc;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:opacity .25s}
+/* Einführung: #tour-dim fängt nur Klicks ab; abgedunkelt wird durch den riesigen Schatten des Spotlights,
+   so bleibt das gemeinte Teil hell sichtbar (z-index allein reicht nicht, Glas-Karten bilden eigene Stapel). */
+#tour-dim{position:fixed;inset:0;z-index:25;background:transparent}
+#tour-spot{position:fixed;z-index:26;pointer-events:none;border-radius:20px;
+  box-shadow:0 0 0 200vmax #05060cb8,0 0 0 2px var(--c2),0 0 26px 4px var(--c2);
+  transition:top .35s ease,left .35s ease,width .35s ease,height .35s ease}
+#tour-spot[hidden]{display:none}
 #tour-dim[hidden]{display:none}
 .tour-target{position:relative;z-index:30;pointer-events:none;border-radius:18px;
   box-shadow:0 0 0 3px var(--c2),0 0 28px 4px color-mix(in srgb,var(--c2) 70%,transparent)!important;
