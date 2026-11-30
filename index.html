@@ -161,8 +161,27 @@
         <ul id="pc-list" class="pc-list"></ul>
       </div>
       <button type="button" id="btn-disconnect" class="ghost danger" hidden>Verbindung trennen</button>
-      <p class="muted small" style="margin-top:12px">SonWorks-Konto: <span id="account-name"></span></p>
+      <p class="muted small" style="margin-top:12px">SonWorks-Konto: <span id="account-name" data-no-i18n></span></p>
       <button type="button" id="btn-logout" class="ghost">Vom Konto abmelden</button>
+    </details>
+    <details class="glass" id="account-security">
+      <summary>Konto und Sicherheit</summary>
+      <form id="password-form" class="account-form">
+        <h3>Passwort ändern</h3>
+        <p class="muted small">Andere Geräte werden danach abgemeldet. Dieses Handy bleibt angemeldet.</p>
+        <input type="password" id="password-old" placeholder="Bisheriges Passwort" aria-label="Bisheriges Passwort" autocomplete="current-password" maxlength="200" required>
+        <input type="password" id="password-new" placeholder="Neues Passwort (mind. 10 Zeichen)" aria-label="Neues Passwort (mind. 10 Zeichen)" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <input type="password" id="password-repeat" placeholder="Neues Passwort wiederholen" aria-label="Neues Passwort wiederholen" autocomplete="new-password" maxlength="200" required>
+        <button type="submit" class="primary">Passwort ändern</button>
+        <p id="password-feedback" role="status" class="muted small"></p>
+      </form>
+      <form id="delete-form" class="account-form">
+        <h3>Konto löschen</h3>
+        <p class="muted small">Dein Konto und alle Konto-Sitzungen werden dauerhaft gelöscht. Projektdateien auf deinem PC bleiben erhalten.</p>
+        <input type="password" id="delete-password" placeholder="Passwort zur Bestätigung" aria-label="Passwort zur Bestätigung" autocomplete="current-password" maxlength="200" required>
+        <button type="submit" class="ghost danger">Konto löschen</button>
+        <p id="delete-feedback" role="status" class="muted small"></p>
+      </form>
     </details>
     <details class="glass" id="push-settings">
       <summary>Hinweise <span id="push-mini" class="state state--idle">Aus</span></summary>
@@ -201,6 +220,18 @@
     <p id="gate-error" class="gate-error" role="status"></p>
     <button type="submit" id="gate-submit" class="primary">Anmelden</button>
     <button type="button" id="gate-toggle" class="ghost">Noch kein Konto? Jetzt erstellen</button>
+    <button type="button" id="gate-forgot" class="ghost">Passwort vergessen?</button>
+  </form>
+  <form id="reset-form" class="tour-card gate-card" hidden>
+    <h3>Passwort zurücksetzen</h3>
+    <p class="muted">Bitte beim Administrator einen Rücksetz-Code anfordern. Er gilt eine Stunde und nur einmal.</p>
+    <input type="email" id="reset-email" placeholder="E-Mail" aria-label="E-Mail" autocomplete="username" required>
+    <input type="text" id="reset-code" placeholder="Rücksetz-Code, z. B. ABCDE-12345" aria-label="Rücksetz-Code, z. B. ABCDE-12345" autocomplete="one-time-code" maxlength="40" required>
+    <input type="password" id="reset-password" placeholder="Neues Passwort (mind. 10 Zeichen)" aria-label="Neues Passwort (mind. 10 Zeichen)" autocomplete="new-password" minlength="10" maxlength="200" required>
+    <input type="password" id="reset-repeat" placeholder="Neues Passwort wiederholen" aria-label="Neues Passwort wiederholen" autocomplete="new-password" maxlength="200" required>
+    <p id="reset-feedback" role="status" class="muted small"></p>
+    <button type="submit" class="primary">Passwort setzen</button>
+    <button type="button" id="reset-back" class="ghost">Zur Anmeldung</button>
   </form>
 </div>
 <div id="push-prompt" hidden role="dialog" aria-label="Mitteilungen erlauben">
@@ -228,5 +259,6 @@
 <script src="i18n.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
+<script src="account-ui.js"></script>
 </body>
 </html>

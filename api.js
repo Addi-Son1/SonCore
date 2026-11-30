@@ -226,11 +226,32 @@
     localStorage.setItem("sonworks.account", JSON.stringify({token: data.token, name: data.name, email: data.email}));
     return {ok: true};
   }
+  // Mutations are never retried: a lost response can mean the change succeeded.
+  async function accountMutation(path, body, authenticated) {
+    const session = loadAccount();
+    if (authenticated && !session?.token) return {ok: false, status: 401, error: "Bitte erneut anmelden."};
+    const acct = validAcct(localStorage.getItem("sonworks.acct") || DEFAULT_ACCT);
+    if (!acct) return {ok: false, error: "Ungültige Konto-Server-Adresse."};
+    let r;
+    try {
+      r = await fetch(acct + path, {method: "POST", redirect: "error", cache: "no-store",
+        signal: AbortSignal.timeout(20000), headers: {"Content-Type": "application/json",
+          ...(authenticated ? {Authorization: "Bearer " + session.token} : {})}, body: JSON.stringify(body)});
+    } catch { return {ok: false, error: "Keine eindeutige Antwort vom Konto-Server. Die Änderung könnte erfolgt sein. Bitte den Kontostand prüfen, bevor du es erneut versuchst."}; }
+    if (r.status === 204) return {ok: true}; // Empty body is the server contract.
+    if (r.status === 404) return {ok: false, status: 404, error: "Diese Konto-Funktion ist auf dem Server noch nicht verfügbar. Bitte nach dem Server-Update erneut versuchen."};
+    if (r.status === 401 && authenticated) account.logout();
+    const data = await r.json().catch(() => ({}));
+    return {ok: false, status: r.status, error: data.error || (r.status === 401 ? "Bitte erneut anmelden." : "Die Konto-Anfrage konnte nicht abgeschlossen werden.")};
+  }
   const account = {
     get current() { return loadAccount(); },
     login: (email, password) => accountAuth("/api/login", {email, password}),
     register: (email, name, password) => accountAuth("/api/register", {email, name, password}),
-    logout() { localStorage.removeItem("sonworks.account"); }
+    logout() { localStorage.removeItem("sonworks.account"); },
+    changePassword: (oldPassword, newPassword) => accountMutation("/api/account/password", {oldPassword, newPassword}, true),
+    deleteAccount: password => accountMutation("/api/account/delete", {password}, true),
+    resetPassword: (email, code, newPassword) => accountMutation("/api/password/reset", {email, code, newPassword}, false)
   };
 
   // ---------- Verbindungsdaten aus dem QR-Link (#host=…&token=…&relay=…&acct=…) ----------

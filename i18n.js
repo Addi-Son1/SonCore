@@ -6,6 +6,33 @@
 // Die Sprache steht im gemeinsamen Design (design.json am PC) und gilt damit für Handy und PC.
 (function () {
   const EN = {
+    // Konto-Sicherheit; Serverfehler bleiben übersetzbar, Nutzereingaben unverändert.
+    "Konto und Sicherheit": "Account and security",
+    "Passwort ändern": "Change password", "Konto löschen": "Delete account",
+    "Andere Geräte werden danach abgemeldet. Dieses Handy bleibt angemeldet.": "Other devices will be signed out. This phone stays signed in.",
+    "Bisheriges Passwort": "Current password", "Neues Passwort (mind. 10 Zeichen)": "New password (at least 10 characters)",
+    "Neues Passwort wiederholen": "Repeat new password", "Passwort zur Bestätigung": "Password to confirm",
+    "Dein Konto und alle Konto-Sitzungen werden dauerhaft gelöscht. Projektdateien auf deinem PC bleiben erhalten.": "Your account and all account sessions will be permanently deleted. Project files on your PC will be kept.",
+    "Dein SonWorks-Konto dauerhaft löschen? Alle Konto-Sitzungen enden. Deine Projektdateien bleiben erhalten.": "Permanently delete your SonWorks account? All account sessions will end. Your project files will be kept.",
+    "Passwort vergessen?": "Forgot password?", "Passwort zurücksetzen": "Reset password",
+    "Bitte beim Administrator einen Rücksetz-Code anfordern. Er gilt eine Stunde und nur einmal.": "Ask the administrator for a reset code. It is valid for one hour and can only be used once.",
+    "Rücksetz-Code, z. B. ABCDE-12345": "Reset code, e.g. ABCDE-12345", "Passwort setzen": "Set password", "Zur Anmeldung": "Back to sign in",
+    "Das Passwort muss 10 bis 200 Zeichen lang sein.": "The password must contain 10 to 200 characters.",
+    "Bitte das bisherige Passwort eingeben.": "Please enter your current password.",
+    "Bitte zur Bestätigung dein Passwort eingeben.": "Please enter your password to confirm.",
+    "Bitte E-Mail und Rücksetz-Code eingeben.": "Please enter your email and reset code.",
+    "Anfrage läuft …": "Sending request …",
+    "Passwort geändert. Andere Geräte wurden abgemeldet.": "Password changed. Other devices have been signed out.",
+    "Passwort geändert. Bitte jetzt mit dem neuen Passwort anmelden.": "Password changed. Please sign in with your new password.",
+    "Bitte erneut anmelden.": "Please sign in again.", "Ungültige Konto-Server-Adresse.": "Invalid account server address.",
+    "Keine eindeutige Antwort vom Konto-Server. Die Änderung könnte erfolgt sein. Bitte den Kontostand prüfen, bevor du es erneut versuchst.": "No definite response from the account server. The change may have succeeded. Please check your account before trying again.",
+    "Diese Konto-Funktion ist auf dem Server noch nicht verfügbar. Bitte nach dem Server-Update erneut versuchen.": "This account feature is not available on the server yet. Please try again after the server update.",
+    "Die Konto-Anfrage konnte nicht abgeschlossen werden.": "The account request could not be completed.",
+    "Das bisherige Passwort stimmt nicht.": "The current password is incorrect.",
+    "Das Passwort stimmt nicht. Das Konto wurde nicht gelöscht.": "The password is incorrect. The account was not deleted.",
+    "Der Code ist falsch oder abgelaufen.": "The code is incorrect or has expired.",
+    "Zu viele Versuche. Bitte in einer Minute erneut probieren.": "Too many attempts. Please try again in one minute.",
+    "Ungültige Anfrage.": "Invalid request.",
     // Rahmen, Seiten
     "DEIN KI-ARBEITSBEREICH": "YOUR AI WORKSPACE", "Überspringen": "Skip", "Aktueller Auftrag": "Current job", "Bereit": "Ready",
     "Noch kein Auftrag": "No job yet", "Tippe unten auf + und schreib, was SonWorks tun soll.": "Tap + below and write what SonWorks should do.",

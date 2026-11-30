@@ -1,0 +1,26 @@
+PASS short password rejected without request
+PASS password mismatch rejected without request
+PASS password endpoint contract and duplicate-submit lock
+PASS 204 empty-body success, secret clearing, current session retained
+PASS wrong-password feedback without sign-out
+PASS English server errors and input placeholders
+PASS old server 404 explains deployment requirement
+PASS uncertain response is not retried or reported as success
+PASS cancel deletion sends nothing and clears password
+PASS failed deletion preserves session
+PASS live switch back to German
+PASS de account settings are visible for screenshot
+PASS de settings have no horizontal overflow
+PASS en account settings are visible for screenshot
+PASS en settings have no horizontal overflow
+PASS successful deletion uses existing logout and shows sign-in after reload
+PASS forgot password opens separate reset form
+PASS reset is unauthenticated, exact contract, bad code clears secrets
+PASS de reset form fits phone viewport
+PASS en reset form fits phone viewport
+PASS successful reset returns to sign-in without creating a session
+PASS no passwords or reset codes persisted
+PASS authenticated mutation without session sends nothing
+PASS expired server session is cleared on 401
+PASS leaving reset form clears secrets without request
+ACCOUNT_SMOKE_OK 25/25
